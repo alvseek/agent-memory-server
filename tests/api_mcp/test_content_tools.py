@@ -99,7 +99,7 @@ async def test_list_procedures_carries_name_title_and_purpose(tmp_path: Path) ->
         "name": "awaken-agent",
         "title": "Awaken Agent",
         "description": (
-            "Load agent memory and activate a domain-specific agent. "
+            "Load an agent's profile, start fresh with reasoning, or resume with recent history. "
             "Read with read_procedure and follow its steps; "
             "fetching the instructions does not execute them."
         ),

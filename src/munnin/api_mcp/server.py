@@ -28,6 +28,7 @@ from pydantic import Field
 
 from munnin.business_services.memory_service import (
     CONTENT_SUMMARY_MAX_CHARACTERS,
+    AwakenMode,
     MemoryService,
 )
 from munnin.business_services.service_factory import ServiceFactory
@@ -220,10 +221,11 @@ def build_mcp(
         }
 
     @mcp.tool(title="Awaken an agent", annotations=_READ)
-    def awaken(domain: ExistingAgent) -> dict[str, Any]:
-        """Load an existing agent's identity, reasoning, emotional memory, knowledge and episode
-        indexes, and newest episode page across projects. Read-only."""
-        return _svc().awaken(domain, caller=_sharing().caller_block())
+    def awaken(domain: ExistingAgent, mode: AwakenMode = "full") -> dict[str, Any]:
+        """Load an existing agent's identity, emotional memory and knowledge indexes.
+        Fresh adds shared and agent reasoning. Full (default) also includes the episode
+        index and newest episode page across projects. Read-only."""
+        return _svc().awaken(domain, caller=_sharing().caller_block(), mode=mode)
 
     @mcp.tool(title="Read the coding-reasoning lane", annotations=_READ)
     def coding_reasoning() -> list[dict[str, Any]]:

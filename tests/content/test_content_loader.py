@@ -87,7 +87,7 @@ def test_prompt_descriptions_are_distinct_and_read_from_the_procedures(
     # the name swapped in gives twelve entries that all say the same thing
     assert len(set(described.values())) == len(described)
     assert described["awaken-agent"].startswith(
-        "Load agent memory and activate a domain-specific agent."
+        "Load an agent's profile, start fresh with reasoning, or resume with recent history."
     )
     assert described["update-episodic"].startswith(
         "Save a dated session entry in a new or existing episode"

@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
+import pytest
 from fastmcp import Client
 from httpx import ASGITransport
 
@@ -31,6 +32,7 @@ def _mk(uuid: str, agent: str, rtype: RecordType, content: str, date: str) -> Me
 def _seed(db: Path) -> None:
     repo = AutoAgentRepository(db, user_id="alvi")
     repo.insert(_mk("id1", "meta", RecordType.identity, "I am meta", "2026-01-01"))
+    repo.insert(_mk("r1", "meta", RecordType.reasoning, "agent reasoning", "2026-01-01"))
     repo.insert_shared(
         SharedRecord(
             uuid="sr1", user_id="", record_type=RecordType.reasoning,
@@ -113,3 +115,24 @@ async def test_both_faces_carry_the_same_user_profile(tmp_path: Path) -> None:
     assert http_payload["shared"]["user_profile"] == mcp_payload["shared"]["user_profile"]
     assert http_payload["shared"]["user_profile"]["uuid"] == "up1"
     assert "[USER-NAME]" in http_payload["shared"]["user_profile"]["content"]
+
+
+@pytest.mark.parametrize("mode", ["profile", "fresh", "full"])
+async def test_awakening_modes_match_on_both_faces(tmp_path: Path, mode: str) -> None:
+    db = tmp_path / "m.db"
+    _seed(db)
+    app = build_app(Config(db_path=db, user_id="alvi"), auth=auth_for("alvi"))
+    seed_login(db)
+    async with httpx.AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test", headers=bearer()
+    ) as client:
+        default = (await client.get("/api/awaken", params={"agent_id": "meta"})).json()
+        response = await client.get("/api/awaken", params={"agent_id": "meta", "mode": mode})
+    assert response.status_code == 200
+    if mode != "full":
+        del default["episodic_index"], default["latest_episode"]
+    if mode == "profile":
+        del default["reasoning"], default["shared"]["reasoning"]
+    async with Client(mcp_for(db)) as client:
+        result = await client.call_tool("awaken", {"domain": "meta", "mode": mode})
+    assert response.json() == result.data == default

@@ -44,6 +44,7 @@ from munnin import __version__
 from munnin.business_services.identity_service import IdentityService
 from munnin.business_services.memory_service import (
     CONTENT_SUMMARY_MAX_CHARACTERS,
+    AwakenMode,
     MemoryService,
 )
 from munnin.business_services.service_factory import ServiceFactory
@@ -314,10 +315,12 @@ def build_router(
     @api.get("/api/awaken")
     def awaken(
         agent_id: str,
+        mode: AwakenMode = "full",
         svc: MemoryService = Depends(_tenant_service),
         sharing: SharingService = Depends(_sharing_service),
     ) -> dict[str, Any]:
-        """Assemble + return an agent's full memory payload from the DB (M0). Project-blind:
+        """Profile loads identity and knowledge; fresh adds reasoning; full adds history.
+        Project-blind:
         no project is accepted or resolved, and ``latest_episode`` is the newest episode
         overall; the returned index carries ``project`` on every entry so a caller selects.
         ``latest_episode`` is a page of up to three timestamp groups with
@@ -327,7 +330,7 @@ def build_router(
         ``caller`` names the person signed in, which is not the account being read when
         they are a guest in it."""
         try:
-            return svc.awaken(agent_id, caller=sharing.caller_block())
+            return svc.awaken(agent_id, caller=sharing.caller_block(), mode=mode)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
