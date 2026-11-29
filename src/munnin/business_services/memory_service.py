@@ -219,8 +219,8 @@ def _permanent_layer_projection(shared: list[SharedRecord]) -> tuple[str, str, l
     The universal RAS triggers come first, in the store's insertion order, which preserves
     the order the source file authored them in. Then one entry per reasoning record, in
     authoring order: the stored title as a heading, and the rule's ``Final Conclusion`` as
-    the paragraph under it. Nothing is selected and nothing is authored, so a new rule is
-    always-on the moment it is written and no artifact can fall behind the corpus.
+    the paragraph under it. A reasoning record tagged ``full_anchor`` contributes its
+    complete Markdown body instead, without adding a heading or folding whitespace.
 
     A rule with no capsule is left out and named in ``skipped``: dropping it silently
     would remove it from the always-on layer with nothing to notice. ``None declared`` is
@@ -248,6 +248,14 @@ def _permanent_layer_projection(shared: list[SharedRecord]) -> tuple[str, str, l
             included.append(record)
 
     for record in rules:
+        if "full_anchor" in record.tags:
+            body = record.full_content or ""
+            if body.strip():
+                parts.append(body)
+                included.append(record)
+            else:
+                skipped.append(record.title or record.uuid)
+            continue
         conclusion = _final_conclusion(record.full_content or "")
         if conclusion is None:
             skipped.append(record.title or record.uuid)

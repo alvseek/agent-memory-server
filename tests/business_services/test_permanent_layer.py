@@ -84,6 +84,25 @@ def test_a_rule_without_a_conclusion_is_skipped_and_named(tmp_path: Path) -> Non
     assert out["skipped"] == ["**OFF TEMPLATE**"]
 
 
+def test_full_anchor_uses_the_verbatim_body_even_without_a_conclusion(tmp_path: Path) -> None:
+    tagged = _pattern("p1", "Format", None)
+    tagged.tags = ["full_anchor"]
+    tagged.full_content = "**Format**\n\n- First\n  - Nested\n\n"
+    ordinary = _pattern("p2", "Ordinary", "Keep only this.")
+    out = _service(tmp_path, tagged, ordinary).permanent_layer()
+    assert out["content"] == tagged.full_content + "\n\n### Ordinary\nKeep only this."
+    assert out["skipped"] == []
+
+
+def test_empty_full_anchor_is_reported(tmp_path: Path) -> None:
+    empty = _pattern("p1", "Empty")
+    empty.tags = ["full_anchor"]
+    empty.full_content = " \n"
+    out = _service(tmp_path, empty).permanent_layer()
+    assert out["content"] == ""
+    assert out["skipped"] == ["Empty"]
+
+
 def test_none_declared_is_excluded_without_being_reported(tmp_path: Path) -> None:
     out = _service(
         tmp_path,
