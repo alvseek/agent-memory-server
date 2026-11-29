@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid as _uuid
-from typing import Any
+from typing import Any, Literal
 
 from munnin import __version__
 from munnin.business_services.archive_rule import partition_episodes
@@ -36,6 +36,7 @@ from munnin.data_repositories.memory_repository import MemoryRepository
 #: How many timestamp groups an awakening carries. The agreed bounded starting context: the
 #: newest page of the latest episode at no extra call, with its cursor when more remains.
 AWAKEN_BLOCK_LIMIT = 3
+AwakenMode = Literal["full", "fresh", "profile"]
 
 #: Write-time ceiling only: legacy summaries remain readable and are never truncated.
 CONTENT_SUMMARY_MAX_CHARACTERS = 1_000
@@ -336,79 +337,65 @@ class MemoryService:
         )
 
     def awaken(
-        self, domain: str, caller: dict[str, Any] | None = None
+        self, domain: str, caller: dict[str, Any] | None = None, *, mode: AwakenMode = "full"
     ) -> dict[str, Any]:
-        """Assemble an agent's memory payload from the DB (4-layer model, C-2).
+        """Load profile and knowledge, then reasoning (fresh/full), then history (full).
 
-        Always-load whole: layer i (fleet-shared reasoning, the universal RAS
-        triggers and the user profile) + layer ii (domain identity/reasoning/emotional).
-        Index-only: layer iii
-        (shared knowledge and domain episode/knowledge) + the latest episode body.
-        All reads are hot-read filtered (deleted + archived excluded) by the repository.
-
-        Project-blind by design: no project is accepted or resolved here. ``latest_episode``
-        is the newest episode overall, and the whole ``episodic_index`` is still returned
-        with ``project`` on every entry, so a caller selects the episode for its own project
-        and fetches it by id. The returned record's own ``project`` is how a caller tells a
-        match from a fallback. Identity, reasoning, emotional and knowledge carry no project
-        and are unaffected.
-
-        ``shared.user_profile`` is a single record or ``None`` — who the user is does not
-        vary by agent, so it is fleet memory rather than anyone's identity. ``None`` is a
-        real answer meaning nobody has been asked yet, and it is what tells the awakening
-        protocol to run its first-run bootstrap; a blank *field* inside a present record
-        is a deliberate blank and must not trigger it.
-
-        Layer i now comes from ``query_shared`` rather than from an agent named
-        ``__shared__``. The payload shape is unchanged — it always was fleet memory;
-        only the place it is stored stopped pretending to be an agent."""
+        Excluded layers have no keys. Full history is project-blind: the caller selects
+        its own project from the index if the newest episode belongs elsewhere.
+        """
         domain = validate_domain(domain)
+        if mode not in ("profile", "fresh", "full"):
+            raise ValueError(f"unknown awakening mode: {mode}")
 
         shared = self._repo.query_shared()
-        shared_reasoning = [r for r in shared if r.record_type is RecordType.reasoning]
         shared_knowledge = [r for r in shared if r.record_type is RecordType.knowledge]
         shared_ras = [r for r in shared if r.record_type is RecordType.ras]
         # Filtered from the same fetch rather than re-queried — layer i is one round trip.
         profile = next((r for r in shared if r.record_type is RecordType.user_profile), None)
 
         identity = self._repo.query(agent_id=domain, record_type=RecordType.identity)
-        reasoning = self._repo.query(agent_id=domain, record_type=RecordType.reasoning)
         emotional = self._repo.query(agent_id=domain, record_type=RecordType.emotional)
 
         knowledge_idx = self._repo.query(agent_id=domain, record_type=RecordType.knowledge)
-        episodes = sorted(
-            self._repo.query(agent_id=domain, record_type=RecordType.episode),
-            key=lambda r: (r.created_date or "", r.id or 0),
-            reverse=True,
-        )
-        latest = episodes[0] if episodes else None
-
-        return {
+        payload: dict[str, Any] = {
             "agent_id": domain,
             # Who is signed in, when the face knows. Omitted rather than nulled when it
             # does not, so a caller can tell "nobody told us" from "a guest".
             **({"caller": caller} if caller is not None else {}),
             # layer i - always-load for every agent
             "shared": {
-                "reasoning": [_whole(r) for r in shared_reasoning],
                 "knowledge_index": [_index(r) for r in shared_knowledge],
                 "ras": [_whole(r) for r in shared_ras],
                 "user_profile": _whole(profile) if profile else None,
             },
             # layer ii — this agent's identity
             "identity": [_whole(r) for r in identity],
-            "reasoning": [_whole(r) for r in reasoning],
             "emotional": [_whole(r) for r in emotional],
-            # layer iii — index only (+ a page of the latest episode body)
             "knowledge_index": [_index(r) for r in knowledge_idx],
-            "episodic_index": [_index(r) for r in episodes],
-            "latest_episode": _episode(
-                latest,
-                # The one layer that is paged: up to three timestamp groups, with a cursor
-                # when the record holds more. Every fixed layer above stays whole.
-                self._page_of(latest, limit=AWAKEN_BLOCK_LIMIT) if latest else None,
-            ),
         }
+        if mode == "profile":
+            return payload
+
+        payload["shared"]["reasoning"] = [
+            _whole(r) for r in shared if r.record_type is RecordType.reasoning
+        ]
+        reasoning = self._repo.query(agent_id=domain, record_type=RecordType.reasoning)
+        payload["reasoning"] = [_whole(r) for r in reasoning]
+        if mode == "fresh":
+            return payload
+
+        episodes = sorted(
+            self._repo.query(agent_id=domain, record_type=RecordType.episode),
+            key=lambda r: (r.created_date or "", r.id or 0),
+            reverse=True,
+        )
+        latest = episodes[0] if episodes else None
+        payload["episodic_index"] = [_index(r) for r in episodes]
+        payload["latest_episode"] = _episode(
+            latest, self._page_of(latest, limit=AWAKEN_BLOCK_LIMIT) if latest else None
+        )
+        return payload
 
     def permanent_layer(self) -> dict[str, Any]:
         """The always-on permanent layer a client writes into its system prompt.
