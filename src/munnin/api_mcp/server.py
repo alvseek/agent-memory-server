@@ -221,7 +221,13 @@ def build_mcp(
         }
 
     @mcp.tool(title="Awaken an agent", annotations=_READ)
-    def awaken(domain: ExistingAgent, mode: AwakenMode = "full") -> dict[str, Any]:
+    def awaken(
+        domain: ExistingAgent,
+        mode: Annotated[
+            AwakenMode, Field(description="Use full to resume, fresh to omit history, "
+                                         "or profile to omit both history and reasoning.")
+        ] = "full",
+    ) -> dict[str, Any]:
         """Load an existing agent's identity, emotional memory and knowledge indexes.
         Fresh adds shared and agent reasoning. Full (default) also includes the episode
         index and newest episode page across projects. Read-only."""
