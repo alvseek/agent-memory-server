@@ -429,6 +429,19 @@ def test_a_shared_or_coding_rule_change_names_the_re_anchor_without_running_it(
     assert "private rules are not in the always-on file" in save  # and add explains why not
 
 
+def test_coding_rules_are_read_for_comparison_but_left_to_their_own_writer(
+    loader: ContentLoader,
+) -> None:
+    """The coding overlay's reasoning procedure is the coding lane's only writer, so the core
+    procedure reads coding rules to avoid duplicating one and reports a needed change."""
+    text = loader.get_prompt("update-reasoning").replace("\r\n", "\n")
+    read_store = text.split("### § read-reasoning-store\n", 1)[1].split("\n### ", 1)[0]
+    assert 'record_type="coding_reasoning"`, for comparison only' in read_store
+    assert "report it for that procedure instead of editing it here" in read_store
+    save = text.split("### § save\n", 1)[1]
+    assert "coding_reasoning" not in save
+
+
 def test_the_anchor_procedure_says_each_rule_heading_carries_its_record_id(
     loader: ContentLoader,
 ) -> None:
