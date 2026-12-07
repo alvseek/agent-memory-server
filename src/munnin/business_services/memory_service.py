@@ -37,6 +37,9 @@ from munnin.data_repositories.memory_repository import MemoryRepository
 #: newest page of the latest episode at no extra call, with its cursor when more remains.
 AWAKEN_BLOCK_LIMIT = 3
 AwakenMode = Literal["full", "fresh", "profile"]
+#: How an awakening carries reasoning: whole records (the default every existing reader
+#: depends on) or one index row per rule, whose body the caller fetches when it needs it.
+AwakenReasoning = Literal["bodies", "index"]
 
 #: Write-time ceiling only: legacy summaries remain readable and are never truncated.
 CONTENT_SUMMARY_MAX_CHARACTERS = 1_000
@@ -213,6 +216,53 @@ def _final_conclusion(body: str) -> str | None:
     return " ".join(match.group(1).split()) or None
 
 
+#: The short name a rule gives itself, on its own line in the body. Rules written before the
+#: field existed have none, and their stored title stands in.
+_DISPLAY_NAME = re.compile(r"\*\*Display Name\*\*:[ \t]*([^\r\n]*)")
+
+
+def _display_name(body: str) -> str | None:
+    match = _DISPLAY_NAME.search(body or "")
+    if not match:
+        return None
+    return match.group(1).strip() or None
+
+
+def _reasoning_index_row(r: SharedRecord) -> dict[str, Any]:
+    """One reasoning rule as an index row: its record id, a name and its conclusion.
+
+    The conclusion is derived exactly as the always-on block derives it, so a line in the
+    installed file and a line in this index cannot disagree. A rule with no usable capsule
+    — no marker, a blank one, or the template's ``None declared`` — keeps its row with a
+    null conclusion, so it stays visible and fetchable by id instead of disappearing. The
+    id is the record's own, never the UUID a body may state, because only the record id
+    is an address ``get`` accepts."""
+    body = r.full_content or ""
+    conclusion = _final_conclusion(body)
+    if conclusion is not None and conclusion.casefold().startswith(_NONE_DECLARED):
+        conclusion = None
+    return {
+        "uuid": r.uuid,
+        "name": _display_name(body) or r.title or r.uuid,
+        "conclusion": conclusion,
+    }
+
+
+def _short_id(uuid: str) -> str:
+    """The first eight hex characters of a record id: the form rules already use to cite
+    each other, and a prefix ``get`` accepts (it takes any unique prefix of six or more)."""
+    return uuid.replace("-", "").lower()[:8]
+
+
+def _rule_heading(record: SharedRecord) -> str:
+    """A rule's heading in the always-on block: its title with its record id in brackets,
+    so a body stays fetchable from the installed file alone, after compaction has removed
+    every tool result. An untitled rule already shows its id as the heading."""
+    if not record.title:
+        return record.uuid
+    return f"{record.title} ({_short_id(record.uuid)})"
+
+
 def _permanent_layer_projection(shared: list[SharedRecord]) -> tuple[str, str, list[str]]:
     """The permanent layer's block, derived from records: ``(content, version, skipped)``.
 
@@ -262,7 +312,7 @@ def _permanent_layer_projection(shared: list[SharedRecord]) -> tuple[str, str, l
             continue
         if conclusion.casefold().startswith(_NONE_DECLARED):
             continue
-        parts.append(f"### {record.title or record.uuid}\n{conclusion}")
+        parts.append(f"### {_rule_heading(record)}\n{conclusion}")
         included.append(record)
 
     version = max(
@@ -345,16 +395,30 @@ class MemoryService:
         )
 
     def awaken(
-        self, domain: str, caller: dict[str, Any] | None = None, *, mode: AwakenMode = "full"
+        self,
+        domain: str,
+        caller: dict[str, Any] | None = None,
+        *,
+        mode: AwakenMode = "full",
+        reasoning: AwakenReasoning = "bodies",
     ) -> dict[str, Any]:
         """Load profile and knowledge, then reasoning (fresh/full), then history (full).
 
         Excluded layers have no keys. Full history is project-blind: the caller selects
         its own project from the index if the newest episode belongs elsewhere.
+
+        ``reasoning`` chooses the form of the two reasoning lanes. ``bodies`` returns whole
+        records under ``shared.reasoning`` and ``reasoning``, which is what every existing
+        reader renders. ``index`` returns one ``{uuid, name, conclusion}`` row per rule
+        under ``shared.reasoning_index`` and ``reasoning_index`` instead, and the body keys
+        are absent, so one key never carries two shapes. In profile mode there is no
+        reasoning, so the choice changes nothing.
         """
         domain = validate_domain(domain)
         if mode not in ("profile", "fresh", "full"):
             raise ValueError(f"unknown awakening mode: {mode}")
+        if reasoning not in ("bodies", "index"):
+            raise ValueError(f"unknown reasoning form: {reasoning}")
 
         shared = self._repo.query_shared()
         shared_knowledge = [r for r in shared if r.record_type is RecordType.knowledge]
@@ -385,11 +449,16 @@ class MemoryService:
         if mode == "profile":
             return payload
 
-        payload["shared"]["reasoning"] = [
-            _whole(r) for r in shared if r.record_type is RecordType.reasoning
-        ]
-        reasoning = self._repo.query(agent_id=domain, record_type=RecordType.reasoning)
-        payload["reasoning"] = [_whole(r) for r in reasoning]
+        shared_rules = [r for r in shared if r.record_type is RecordType.reasoning]
+        agent_rules = self._repo.query(agent_id=domain, record_type=RecordType.reasoning)
+        if reasoning == "index":
+            payload["shared"]["reasoning_index"] = [
+                _reasoning_index_row(r) for r in shared_rules
+            ]
+            payload["reasoning_index"] = [_reasoning_index_row(r) for r in agent_rules]
+        else:
+            payload["shared"]["reasoning"] = [_whole(r) for r in shared_rules]
+            payload["reasoning"] = [_whole(r) for r in agent_rules]
         if mode == "fresh":
             return payload
 

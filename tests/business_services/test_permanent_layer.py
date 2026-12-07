@@ -7,6 +7,7 @@ stored title as a heading and the rule's ``Final Conclusion`` as the paragraph u
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from munnin.business_services.memory_service import MemoryService
@@ -67,7 +68,7 @@ def test_block_is_the_ras_triggers_then_title_and_conclusion(tmp_path: Path) -> 
 
     assert out["content"].startswith("### **MEMORY RECOVERY**")
     assert out["content"].index("MEMORY RECOVERY") < out["content"].index("A RULE")
-    assert "### **A RULE** 🎯 TAG 🎯\nDo the thing." in out["content"]
+    assert "### **A RULE** 🎯 TAG 🎯 (p1)\nDo the thing." in out["content"]
     assert len(out["hash"]) == 12
     assert out["skipped"] == []
 
@@ -90,7 +91,7 @@ def test_full_anchor_uses_the_verbatim_body_even_without_a_conclusion(tmp_path: 
     tagged.full_content = "**Format**\n\n- First\n  - Nested\n\n"
     ordinary = _pattern("p2", "Ordinary", "Keep only this.")
     out = _service(tmp_path, tagged, ordinary).permanent_layer()
-    assert out["content"] == tagged.full_content + "\n\n### Ordinary\nKeep only this."
+    assert out["content"] == tagged.full_content + "\n\n### Ordinary (p2)\nKeep only this."
     assert out["skipped"] == []
 
 
@@ -141,3 +142,47 @@ def test_an_empty_store_answers_empty_rather_than_raising(tmp_path: Path) -> Non
     assert out["version"] == ""
     assert out["skipped"] == []
     assert len(out["hash"]) == 12
+
+
+# --- every rule heading carries its record id ---
+
+
+def test_a_hyphenated_id_is_shortened_to_its_first_eight_hex_characters(tmp_path: Path) -> None:
+    out = _service(
+        tmp_path, _pattern("E8A421DE-61cc-4f97-91f7-36cb3780380e", "SPEAK LEAN", "Be brief.")
+    ).permanent_layer()
+
+    assert out["content"] == "### SPEAK LEAN (e8a421de)\nBe brief."
+
+
+def test_a_32_character_id_is_shortened_the_same_way(tmp_path: Path) -> None:
+    out = _service(
+        tmp_path, _pattern("c87bc2b28eb24d8f8f25195a20faf1a8", "DISPATCH", "Dispatch it.")
+    ).permanent_layer()
+
+    assert out["content"] == "### DISPATCH (c87bc2b2)\nDispatch it."
+
+
+def test_an_untitled_rule_keeps_its_id_as_the_heading(tmp_path: Path) -> None:
+    rule = _pattern("e8a421de-61cc-4f97-91f7-36cb3780380e", "ignored", "Be brief.")
+    rule.title = None
+
+    out = _service(tmp_path, rule).permanent_layer()
+
+    assert out["content"] == "### e8a421de-61cc-4f97-91f7-36cb3780380e\nBe brief."
+
+
+def test_ids_reach_neither_the_triggers_nor_a_full_anchor_body(tmp_path: Path) -> None:
+    tagged = _pattern("1997b99e-ffbf-4fca-bcf2-02cbb76b4811", "REAQ", "Answer first.")
+    tagged.tags = ["full_anchor"]
+    out = _service(tmp_path, _ras("176b0df7-036f"), tagged).permanent_layer()
+
+    assert out["content"] == "### **MEMORY RECOVERY**\n\nSTOP and reload.\n\n" + tagged.full_content
+    assert "1997b99e" not in out["content"]
+    assert "176b0df7" not in out["content"]
+
+
+def test_the_hash_follows_the_headed_content(tmp_path: Path) -> None:
+    out = _service(tmp_path, _pattern("p1", "**A RULE**", "Do it.")).permanent_layer()
+
+    assert out["hash"] == hashlib.sha256(out["content"].encode("utf-8")).hexdigest()[:12]

@@ -245,7 +245,7 @@ save never updates its summary. Existing unguarded callers retain their defaults
 | Method | Endpoint | MCP twin | Description |
 |---|---|---|---|
 | GET | `/health` | `ping` | Liveness — open in both modes (`{"status":"ok",…}`; the tool answers `"pong"`) |
-| GET | `/api/awaken?agent_id=` | `awaken` | The agent's 4-layer memory payload; `latest_episode` is a page of up to 3 timestamp groups with `blocks_returned`/`blocks_total`/`next_cursor` |
+| GET | `/api/awaken?agent_id=&mode=&reasoning=` | `awaken` | The agent's 4-layer memory payload; `mode` is `full` (default), `fresh` or `profile`; `latest_episode` is a page of up to 3 timestamp groups with `blocks_returned`/`blocks_total`/`next_cursor`. `reasoning=bodies` (default) returns whole rules under `shared.reasoning` and `reasoning`; `reasoning=index` returns `{uuid, name, conclusion}` rows under `shared.reasoning_index` and `reasoning_index` instead, each body read through `get_memory` |
 | GET | `/api/record/{uuid}?cursor=&limit=&include_edit_context=` | `get_memory` | Body page; optional guarded editor context/reconstruction data (`400` on a bad cursor/limit; `404` ↔ MCP `null`) |
 | GET | `/api/query` | `list_memories` | Browse the index — metadata plus `blocks_total`, **no body**; `agent_id`, `record_type`, `project`, `include_archived` |
 | GET | `/api/search?text=` | `search_memories` | Full-text search over body + title + tags — metadata plus a plain-text `snippet`, **no body** |

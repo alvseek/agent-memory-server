@@ -262,7 +262,8 @@ async def test_permanent_layer_projects_the_store_per_tenant(tmp_path: Path) -> 
         out = (await client.call_tool("permanent_layer", {})).data
 
     assert "### **MEMORY RECOVERY**" in out["content"]  # the RAS half
-    assert "### **A RULE** 🎯 TAG 🎯\nDo it, because it broke once." in out["content"]
+    # the record id's first eight hex characters follow the title, so the rule is fetchable
+    assert "### **A RULE** 🎯 TAG 🎯 (r1)\nDo it, because it broke once." in out["content"]
     assert out["content"].index("MEMORY RECOVERY") < out["content"].index("A RULE")
     assert "OFF TEMPLATE" not in out["content"]
     assert out["skipped"] == ["**OFF TEMPLATE**"]

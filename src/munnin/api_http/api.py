@@ -45,6 +45,7 @@ from munnin.business_services.identity_service import IdentityService
 from munnin.business_services.memory_service import (
     CONTENT_SUMMARY_MAX_CHARACTERS,
     AwakenMode,
+    AwakenReasoning,
     MemoryService,
 )
 from munnin.business_services.service_factory import ServiceFactory
@@ -316,10 +317,14 @@ def build_router(
     def awaken(
         agent_id: str,
         mode: AwakenMode = "full",
+        reasoning: AwakenReasoning = "bodies",
         svc: MemoryService = Depends(_tenant_service),
         sharing: SharingService = Depends(_sharing_service),
     ) -> dict[str, Any]:
         """Profile loads identity and knowledge; fresh adds reasoning; full adds history.
+        ``reasoning=index`` returns one ``{uuid, name, conclusion}`` row per rule under
+        ``shared.reasoning_index`` and ``reasoning_index`` in place of the whole rules under
+        ``shared.reasoning`` and ``reasoning``; it changes nothing in profile mode.
         Project-blind:
         no project is accepted or resolved, and ``latest_episode`` is the newest episode
         overall; the returned index carries ``project`` on every entry so a caller selects.
@@ -330,7 +335,9 @@ def build_router(
         ``caller`` names the person signed in, which is not the account being read when
         they are a guest in it."""
         try:
-            return svc.awaken(agent_id, caller=sharing.caller_block(), mode=mode)
+            return svc.awaken(
+                agent_id, caller=sharing.caller_block(), mode=mode, reasoning=reasoning
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

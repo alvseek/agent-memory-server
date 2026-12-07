@@ -1,0 +1,286 @@
+{
+  "full": {
+    "agent_id": "meta",
+    "caller": {
+      "user_id": "alvi",
+      "display_name": null,
+      "is_guest": false
+    },
+    "shared": {
+      "knowledge_index": [
+        {
+          "uuid": "sk1",
+          "title": "sk1",
+          "content_summary": "one line",
+          "tags": [],
+          "project": null,
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01"
+        }
+      ],
+      "ras": [
+        {
+          "uuid": "sras1",
+          "title": "sras1",
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01",
+          "content": "**Trigger**: compacted"
+        }
+      ],
+      "user_profile": {
+        "uuid": "up1",
+        "title": "User Profile",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "- **[USER-NAME]** = Alvi"
+      },
+      "reasoning": [
+        {
+          "uuid": "sr-lean",
+          "title": "SPEAK LEAN",
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01",
+          "content": "### SPEAK LEAN\n**Display Name**: Speak Lean\n**UUID**: sr-lean\n\n**Instruction**\nDefault to the shortest reply.\n\n**Final Conclusion**: Give the shortest complete answer."
+        },
+        {
+          "uuid": "sr-dry",
+          "title": "**DRY** ⭐ PATTERN ⭐",
+          "created_date": "2026-01-02",
+          "modified_date": "2026-01-02",
+          "content": "### **DRY** ⭐ PATTERN ⭐\n**Rule**: Extract repeated logic.\n**Final Conclusion**: Extract logic repeated three times."
+        }
+      ]
+    },
+    "identity": [
+      {
+        "uuid": "id1",
+        "title": "id1",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "I am meta"
+      }
+    ],
+    "emotional": [
+      {
+        "uuid": "em1",
+        "title": "em1",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "a moment"
+      }
+    ],
+    "knowledge_index": [
+      {
+        "uuid": "kn1",
+        "title": "kn1",
+        "content_summary": "summary",
+        "tags": [],
+        "project": null,
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01"
+      }
+    ],
+    "reasoning": [
+      {
+        "uuid": "r-deploy",
+        "title": "r-deploy",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "### Deploy from main\n**Display Name**: Deploy Main\n**UUID**: different-in-body\n**Final Conclusion**: Deploy only artifacts built from verified main commits."
+      },
+      {
+        "uuid": "r-draft",
+        "title": "r-draft",
+        "created_date": "2026-01-02",
+        "modified_date": "2026-01-02",
+        "content": "### Draft\n**Instruction**\nNo capsule yet."
+      }
+    ],
+    "episodic_index": [
+      {
+        "uuid": "ep1",
+        "title": "ep1",
+        "content_summary": "summary",
+        "tags": [],
+        "project": null,
+        "created_date": "2026-08-09",
+        "modified_date": "2026-08-09"
+      }
+    ],
+    "latest_episode": {
+      "uuid": "ep1",
+      "title": "ep1",
+      "created_date": "2026-08-09",
+      "modified_date": "2026-08-09",
+      "content": "### 2026-08-09 10.00 - one\nbody",
+      "blocks_returned": 1,
+      "blocks_total": 1,
+      "next_cursor": null,
+      "project": null
+    }
+  },
+  "fresh": {
+    "agent_id": "meta",
+    "caller": {
+      "user_id": "alvi",
+      "display_name": null,
+      "is_guest": false
+    },
+    "shared": {
+      "knowledge_index": [
+        {
+          "uuid": "sk1",
+          "title": "sk1",
+          "content_summary": "one line",
+          "tags": [],
+          "project": null,
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01"
+        }
+      ],
+      "ras": [
+        {
+          "uuid": "sras1",
+          "title": "sras1",
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01",
+          "content": "**Trigger**: compacted"
+        }
+      ],
+      "user_profile": {
+        "uuid": "up1",
+        "title": "User Profile",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "- **[USER-NAME]** = Alvi"
+      },
+      "reasoning": [
+        {
+          "uuid": "sr-lean",
+          "title": "SPEAK LEAN",
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01",
+          "content": "### SPEAK LEAN\n**Display Name**: Speak Lean\n**UUID**: sr-lean\n\n**Instruction**\nDefault to the shortest reply.\n\n**Final Conclusion**: Give the shortest complete answer."
+        },
+        {
+          "uuid": "sr-dry",
+          "title": "**DRY** ⭐ PATTERN ⭐",
+          "created_date": "2026-01-02",
+          "modified_date": "2026-01-02",
+          "content": "### **DRY** ⭐ PATTERN ⭐\n**Rule**: Extract repeated logic.\n**Final Conclusion**: Extract logic repeated three times."
+        }
+      ]
+    },
+    "identity": [
+      {
+        "uuid": "id1",
+        "title": "id1",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "I am meta"
+      }
+    ],
+    "emotional": [
+      {
+        "uuid": "em1",
+        "title": "em1",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "a moment"
+      }
+    ],
+    "knowledge_index": [
+      {
+        "uuid": "kn1",
+        "title": "kn1",
+        "content_summary": "summary",
+        "tags": [],
+        "project": null,
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01"
+      }
+    ],
+    "reasoning": [
+      {
+        "uuid": "r-deploy",
+        "title": "r-deploy",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "### Deploy from main\n**Display Name**: Deploy Main\n**UUID**: different-in-body\n**Final Conclusion**: Deploy only artifacts built from verified main commits."
+      },
+      {
+        "uuid": "r-draft",
+        "title": "r-draft",
+        "created_date": "2026-01-02",
+        "modified_date": "2026-01-02",
+        "content": "### Draft\n**Instruction**\nNo capsule yet."
+      }
+    ]
+  },
+  "profile": {
+    "agent_id": "meta",
+    "caller": {
+      "user_id": "alvi",
+      "display_name": null,
+      "is_guest": false
+    },
+    "shared": {
+      "knowledge_index": [
+        {
+          "uuid": "sk1",
+          "title": "sk1",
+          "content_summary": "one line",
+          "tags": [],
+          "project": null,
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01"
+        }
+      ],
+      "ras": [
+        {
+          "uuid": "sras1",
+          "title": "sras1",
+          "created_date": "2026-01-01",
+          "modified_date": "2026-01-01",
+          "content": "**Trigger**: compacted"
+        }
+      ],
+      "user_profile": {
+        "uuid": "up1",
+        "title": "User Profile",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "- **[USER-NAME]** = Alvi"
+      }
+    },
+    "identity": [
+      {
+        "uuid": "id1",
+        "title": "id1",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "I am meta"
+      }
+    ],
+    "emotional": [
+      {
+        "uuid": "em1",
+        "title": "em1",
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01",
+        "content": "a moment"
+      }
+    ],
+    "knowledge_index": [
+      {
+        "uuid": "kn1",
+        "title": "kn1",
+        "content_summary": "summary",
+        "tags": [],
+        "project": null,
+        "created_date": "2026-01-01",
+        "modified_date": "2026-01-01"
+      }
+    ]
+  }
+}

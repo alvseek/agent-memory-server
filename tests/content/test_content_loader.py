@@ -414,6 +414,28 @@ def test_reasoning_gets_agent_context_without_episode_paging(loader: ContentLoad
     assert "expected_revision" in text and "explicit agreement before editing" in text
 
 
+def test_a_shared_or_coding_rule_change_names_the_re_anchor_without_running_it(
+    loader: ContentLoader,
+) -> None:
+    """Every installed always-on file is a copy taken at its last anchor, so a changed
+    shared or coding rule leaves it behind. The save step says so once, names the command
+    by the file it would refresh, and leaves running it to the user."""
+    save = loader.get_prompt("update-reasoning").replace("\r\n", "\n")
+    save = save.split("### § save\n", 1)[1]
+    assert save.count("is now behind the store") == 1
+    assert "`/anchor-memory` for a file holding the shared layer only" in save
+    assert "Do not run it." in save
+    assert "same always-on notice" in save  # the merge path points at it
+    assert "private rules are not in the always-on file" in save  # and add explains why not
+
+
+def test_the_anchor_procedure_says_each_rule_heading_carries_its_record_id(
+    loader: ContentLoader,
+) -> None:
+    text = " ".join(loader.get_prompt("anchor-memory").split())
+    assert "first eight characters of its record id in brackets" in text
+
+
 def test_knowledge_compares_general_entries_and_updates_their_listing(
     loader: ContentLoader,
 ) -> None:
