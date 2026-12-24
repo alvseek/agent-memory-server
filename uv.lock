@@ -702,8 +702,8 @@ requires-dist = [
     { name = "procedure-composer", git = "https://github.com/alvseek/agent-memory-system.git?subdirectory=packages%2Fprocedure-composer&rev=4f1dab49ecebfd54a27ebcfcd681b3cbb032756d" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.6" },
     { name = "uvicorn", specifier = ">=0.52.1" },
-    { name = "valaskjalf-memory", git = "https://github.com/alvseek/valaskjalf.git?subdirectory=packages%2Fmemory&rev=579161995e4dec864c9d865a668548c1c5787ac3" },
-    { name = "valaskjalf-workspace-access", git = "https://github.com/alvseek/valaskjalf.git?rev=579161995e4dec864c9d865a668548c1c5787ac3" },
+    { name = "valaskjalf-memory", git = "https://github.com/alvseek/valaskjalf.git?subdirectory=packages%2Fmemory&rev=e5d888656db47c29e4a737dbc5e8e236939cf75e" },
+    { name = "valaskjalf-workspace-access", git = "https://github.com/alvseek/valaskjalf.git?rev=e5d888656db47c29e4a737dbc5e8e236939cf75e" },
 ]
 
 [package.metadata.requires-dev]
@@ -1414,7 +1414,7 @@ wheels = [
 [[package]]
 name = "valaskjalf-memory"
 version = "0.1.0"
-source = { git = "https://github.com/alvseek/valaskjalf.git?subdirectory=packages%2Fmemory&rev=579161995e4dec864c9d865a668548c1c5787ac3#579161995e4dec864c9d865a668548c1c5787ac3" }
+source = { git = "https://github.com/alvseek/valaskjalf.git?subdirectory=packages%2Fmemory&rev=e5d888656db47c29e4a737dbc5e8e236939cf75e#e5d888656db47c29e4a737dbc5e8e236939cf75e" }
 dependencies = [
     { name = "valaskjalf-workspace-access" },
 ]
@@ -1422,7 +1422,7 @@ dependencies = [
 [[package]]
 name = "valaskjalf-workspace-access"
 version = "0.1.0"
-source = { git = "https://github.com/alvseek/valaskjalf.git?rev=579161995e4dec864c9d865a668548c1c5787ac3#579161995e4dec864c9d865a668548c1c5787ac3" }
+source = { git = "https://github.com/alvseek/valaskjalf.git?rev=e5d888656db47c29e4a737dbc5e8e236939cf75e#e5d888656db47c29e4a737dbc5e8e236939cf75e" }
 
 [[package]]
 name = "watchfiles"

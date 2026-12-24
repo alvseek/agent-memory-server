@@ -1,8 +1,8 @@
 """The episodic page engine: contract vectors plus the traversal the contract promises.
 
-The vectors are a shared artifact (`tests/conformance/episode_page_vectors.json`) that Hermod's
-independent helper runs verbatim, so a drift between the two servers is loud. Its checksum is
-pinned here; changing a vector therefore has to be a deliberate edit in both repositories.
+The vectors are a shared artifact (`tests/conformance/episode_page_vectors.json`) that Hermod
+and the shared Memory package run too. Its checksum is pinned here; changing a vector therefore
+has to be a deliberate edit in all three repositories.
 """
 
 from __future__ import annotations
