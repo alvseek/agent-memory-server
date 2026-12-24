@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import argparse
 import os
-import sqlite3
 from collections import Counter
 from pathlib import Path
+
+from valaskjalf_memory.errors import RecordIdUnavailable
 
 from munnin.configuration.config import load_config
 from munnin.data_entities.identity import Account
@@ -440,25 +441,9 @@ def import_fleet(repo: MemoryRepository, source_root: Path | str) -> dict[str, i
 
 
 def _purge_tenant(db: Path, user_id: str) -> int:
-    """Delete every memory row this tenant owns, so an import lands on an empty tenant.
-
-    Children go before parents rather than leaning on the foreign key's cascade:
-    ``PRAGMA foreign_keys`` defaults OFF and this module opens its own connection, so a
-    cascade nobody enabled would leave behind exactly the orphans the purge exists to
-    remove. Both tables carry an ``AFTER DELETE`` trigger that keeps their FTS index in
-    step. The ``account`` row is left alone; the import reuses it.
-    """
-    conn = sqlite3.connect(db)
-    try:
-        removed = 0
-        for table in ("memory_record", "shared_record", "agent"):
-            removed += conn.execute(
-                f"delete from {table} where user_id = ?", (user_id,)
-            ).rowcount
-        conn.commit()
-        return removed
-    finally:
-        conn.close()
+    """Delete every memory row this tenant owns, so an import lands on an empty tenant. The
+    ``account`` row is left alone; the import reuses it."""
+    return SqliteMemoryRepository(db, user_id=user_id).purge()
 
 
 def main() -> None:
@@ -495,16 +480,22 @@ def main() -> None:
         removed = _purge_tenant(Path(args.db), config.user_id)
         print(f"purged {removed} row(s) for tenant {config.user_id}")
 
-    if args.agent and not args.all:
-        # Pass 1 for this one agent only — a sibling folder being unreadable is not a
-        # reason to refuse an import that never touches it.
-        repo.upsert_agent(parse_agent(args.source, args.agent))
-        counts = dict(import_shared(repo, args.source))
-        counts.update(import_agent(repo, args.source, args.agent))
-        label = args.agent
-    else:
-        counts = import_fleet(repo, args.source)
-        label = "fleet"
+    try:
+        if args.agent and not args.all:
+            # Pass 1 for this one agent only — a sibling folder being unreadable is not a
+            # reason to refuse an import that never touches it.
+            repo.upsert_agent(parse_agent(args.source, args.agent))
+            counts = dict(import_shared(repo, args.source))
+            counts.update(import_agent(repo, args.source, args.agent))
+            label = args.agent
+        else:
+            counts = import_fleet(repo, args.source)
+            label = "fleet"
+    except RecordIdUnavailable as exc:
+        raise SystemExit(
+            f"import stopped: record ID {exc.uuid} already belongs to another account in "
+            f"{args.db}. Import this account into its own database file."
+        ) from exc
 
     total = sum(counts.values())
     print(f"imported {total} records ({label}) from {args.source}")

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from valaskjalf_memory.opening import Storage
 from valaskjalf_workspace_access import WorkspaceAccess, WorkspaceAccessDenied
 
 from munnin.business_services.episode_page import DEFAULT_MAX_BODY_BYTES
@@ -57,7 +58,7 @@ class ServiceFactory:
         self._sharing = sharing
         self._workspace_access = workspace_access
         self._max_body_bytes = max_body_bytes
-        self._services: dict[str, MemoryService] = {}
+        self._storage = Storage(self._open_service, workspace_access)
 
     def _repository(self, user_id: str) -> MemoryRepository:
         if self._backend == "postgres":
@@ -78,7 +79,7 @@ class ServiceFactory:
         keeping one per tenant is nothing next to that."""
         if self._workspace_access is not None:
             try:
-                user_id = self._workspace_access.resolve_workspace(user_id).workspace_user_id
+                return self._storage.for_caller(user_id)
             except WorkspaceAccessDenied as exc:
                 label = self._sharing.account_label(exc.selected_user_id) if self._sharing else None
                 raise TenantAccessRevoked(exc.selected_user_id, label) from exc
@@ -86,17 +87,16 @@ class ServiceFactory:
 
     def _for_workspace(self, user_id: str) -> MemoryService:
         """Bind an already-authorized workspace, or a newly-created home for profile seeding."""
-        service = self._services.get(user_id)
-        if service is None:
-            service = MemoryService(
-                self._repository(user_id),
-                user_id=user_id,
-                # One policy for every tenant: the ceiling is a property of the transport, not
-                # of whose rows are being read, so it is deliberately not per-tenant state.
-                max_body_bytes=self._max_body_bytes,
-            )
-            self._services[user_id] = service
-        return service
+        return self._storage.for_workspace(user_id)
+
+    def _open_service(self, user_id: str) -> MemoryService:
+        return MemoryService(
+            self._repository(user_id),
+            user_id=user_id,
+            # One policy for every tenant: the ceiling is a property of the transport, not
+            # of whose rows are being read, so it is deliberately not per-tenant state.
+            max_body_bytes=self._max_body_bytes,
+        )
 
     def sharing_for(self, home_user_id: str) -> SharingService:
         """The sharing rules for one caller, with the selection they have stored.

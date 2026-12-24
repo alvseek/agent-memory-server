@@ -16,7 +16,6 @@
 | qa/scripts/stop-server.sh | [stop-server.sh](stop-server.sh) | exists-documented | Paired with start-server; linked and verified |
 | src/munnin/data_migrations/exporter.py | [../../src/munnin/data_migrations/exporter.py](../../src/munnin/data_migrations/exporter.py) | exists-tribal |  |
 | src/munnin/data_migrations/importer.py | [../../src/munnin/data_migrations/importer.py](../../src/munnin/data_migrations/importer.py) | exists-tribal |  |
-| src/munnin/data_migrations/sqlite_to_postgres.py | [../../src/munnin/data_migrations/sqlite_to_postgres.py](../../src/munnin/data_migrations/sqlite_to_postgres.py) | exists-tribal |  |
 
 ## Gaps
 
