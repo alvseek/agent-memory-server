@@ -1,10 +1,8 @@
-"""Access and invitations must survive everything that moves memory around.
+"""Access and invitations must survive an import.
 
-Two different hazards, both silent. An **import** purges a tenant's records before writing
-them back, so a purge that also swept grants would quietly end everyone's access on the
-next import. A **backend migration** copies a fixed column list per table, so a table
-missing from that list is simply not copied, and the target looks complete without it.
-Neither failure raises anything a count of the memory tables would notice.
+An import can purge a tenant's records before writing them back, so a purge that also swept
+grants would quietly end everyone's access on the next import. Nothing that counts the memory
+tables would notice.
 """
 
 from __future__ import annotations
@@ -16,7 +14,6 @@ from pathlib import Path
 from munnin.data_entities.identity import Account
 from munnin.data_entities.sharing import TenantInvite
 from munnin.data_migrations.importer import _purge_tenant
-from munnin.data_migrations.sqlite_to_postgres import _TABLES
 from munnin.data_repositories.identity_repository import SqliteIdentityRepository
 from munnin.data_repositories.sharing_repository import SqliteSharingRepository
 
@@ -66,10 +63,3 @@ def test_purging_a_tenant_removes_its_memory_and_keeps_its_access(tmp_path: Path
     assert sharing.find_invite("code-1") is not None
     assert sharing.find_active("roy") == "alvi"
 
-
-def test_the_backend_migration_copies_access_and_the_selection() -> None:
-    """A structural guard, not a behavioural one: the migration reads a typed column list,
-    so a table or column left out of it is invisible at the target rather than an error."""
-    tables = {name: cols for name, cols in _TABLES}
-    assert {"tenant_access", "tenant_invite"} <= set(tables)
-    assert "active_user_id" in tables["account"]

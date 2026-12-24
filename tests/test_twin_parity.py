@@ -58,7 +58,7 @@ async def test_episode_writes_stamp_each_entry_and_page_it(
     seed_agent(db, "meta")
     clock = Mock()
     clock.now.return_value = datetime(2026, 11, 26, 23, 59, tzinfo=timezone.utc)
-    monkeypatch.setattr("munnin.data_entities.episode_entry.datetime", clock)
+    monkeypatch.setattr("valaskjalf_memory.episode_entry.datetime", clock)
     version = _ver("episodic-entry-template")
     first = dict(agent_id="meta", title="Rolling", entry_title="First", body="body one",
                  content_summary="first summary", template_version=version)

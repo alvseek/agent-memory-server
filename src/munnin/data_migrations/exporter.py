@@ -14,9 +14,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sqlite3
 import tempfile
 from pathlib import Path
+
+from valaskjalf_memory.sqlite_memory import SqliteMemoryView
 
 from munnin.data_entities.identity import Account
 from munnin.data_migrations.importer import import_fleet
@@ -49,16 +50,10 @@ _FIELDS = (
 
 
 def _records(db: Path | str, user_id: str) -> dict[str, dict[str, str | None]]:
-    """Every memory record for the tenant, keyed by uuid. Raw SQLite rather than the
-    repository: the exporter is a migration tool reading a dump, not a service read."""
-    conn = sqlite3.connect(str(db))
-    try:
-        rows = conn.execute(
-            f"select {', '.join(_FIELDS)} from memory_record where user_id = ?", (user_id,)
-        )
-        return {row[0]: dict(zip(_FIELDS, row)) for row in rows}
-    finally:
-        conn.close()
+    """Every memory record for the tenant, keyed by uuid. The view is opened without Munnin's
+    migrations: this reads a dump, and must not change its schema."""
+    rows = SqliteMemoryView(db, user_id=user_id).export_rows(_FIELDS)
+    return {row["uuid"]: row for row in rows}
 
 
 def store_records(db: Path | str, *, user_id: str = "alvi") -> dict[str, dict[str, str | None]]:

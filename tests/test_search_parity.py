@@ -2,7 +2,7 @@
 
 The guard for `qa/fixtures/postgres-search-parity.md`. A synthetic store carrying the token
 classes where the two engines differ (hyphenated words, underscored identifiers, plain
-words) is migrated into a fresh Postgres, and each query is asserted to return the **same
+words) is written to both, and each query is asserted to return the **same
 set** on both engines. Every query is also asserted non-empty, so a fixture that matches
 nothing on either side fails instead of passing vacuously.
 """
@@ -17,8 +17,8 @@ import pytest
 
 from munnin.data_entities.identity import Account
 from munnin.data_entities.memory_record import Agent, MemoryRecord, RecordType
-from munnin.data_migrations.sqlite_to_postgres import migrate
 from munnin.data_repositories.identity_repository import SqliteIdentityRepository
+from munnin.data_repositories.postgres_identity_repository import PostgresIdentityRepository
 from munnin.data_repositories.postgres_memory_repository import PostgresMemoryRepository
 from munnin.data_repositories.sqlite_memory_repository import SqliteMemoryRepository
 
@@ -55,23 +55,23 @@ def test_search_membership_matches_between_engines(tmp_path: Path) -> None:
 
     source = tmp_path / "source.db"
     SqliteIdentityRepository(source).ensure_account(Account(user_id=USER))
+    PostgresIdentityRepository(URL).ensure_account(Account(user_id=USER))
     sqlite_repo = SqliteMemoryRepository(source, user_id=USER)
-    sqlite_repo.upsert_agent(Agent(user_id=USER, agent_id="meta", name="Meta", role="r"))
-    for uuid, (title, content, tags) in _RECORDS.items():
-        sqlite_repo.insert(
-            MemoryRecord(
-                uuid=uuid,
-                user_id=USER,
-                agent_id="meta",
-                record_type=RecordType.episode,
-                title=title,
-                tags=tags,
-                full_content=content,
-            )
-        )
-
-    migrate(source, URL)
     pg_repo = PostgresMemoryRepository(URL, user_id=USER)
+    for repo in (sqlite_repo, pg_repo):
+        repo.upsert_agent(Agent(user_id=USER, agent_id="meta", name="Meta", role="r"))
+        for uuid, (title, content, tags) in _RECORDS.items():
+            repo.insert(
+                MemoryRecord(
+                    uuid=uuid,
+                    user_id=USER,
+                    agent_id="meta",
+                    record_type=RecordType.episode,
+                    title=title,
+                    tags=tags,
+                    full_content=content,
+                )
+            )
 
     for query in _QUERIES:
         sqlite_hits = {r.uuid for r in sqlite_repo.search(query)}

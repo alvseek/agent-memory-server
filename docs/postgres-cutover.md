@@ -14,7 +14,8 @@ concurrency make the window seconds.
   container resolves `munnin-postgres` on the shared `kamal` network).
 - **Deploy**: `munnin-deploy` workflow_dispatch `deploy.yml` (`version=<short-sha>`,
   `command=deploy`). The image is built by the product repo's `build-image.yml` on push to `main`.
-- **Migration tool**: `python -m munnin.data_migrations.sqlite_to_postgres --sqlite <path> --dsn <dsn>`
+- **Migration tool** (removed after this cutover; it is in Git history up to `89ca2be`):
+  `python -m munnin.data_migrations.sqlite_to_postgres --sqlite <path> --dsn <dsn>`
   (refuses a non-empty target; verifies per-table/per-tenant counts and the `(iss, sub)` mapping).
 
 ## Preconditions

@@ -21,6 +21,7 @@ from munnin.data_migrations.importer import (
     main,
 )
 from munnin.data_repositories.identity_repository import SqliteIdentityRepository
+from munnin.data_repositories.sqlite_memory_repository import SqliteMemoryRepository
 from tests.conftest import AutoAgentRepository
 
 
@@ -410,6 +411,28 @@ def test_running_the_import_twice_leaves_one_tenant(
     repo = SqliteIdentityRepository(db)
     with repo._conn() as conn:  # noqa: SLF001 — counting rows, not exercising a path
         assert conn.execute("SELECT COUNT(*) FROM account").fetchone()[0] == 1
+
+
+def test_a_second_account_cannot_import_the_same_ids_into_one_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The markdown carries its record IDs, so a second account needs a database of its own.
+    The refusal says so, and the first account's records stay as they were."""
+    src = _fake_source(tmp_path / "src")
+    db = tmp_path / "m.db"
+    monkeypatch.setattr(
+        sys, "argv", ["importer", "--source", str(src), "--db", str(db), "--all"]
+    )
+    main()
+    first = SqliteMemoryRepository(db, user_id="alvi")
+    before = first.query(include_archived=True)
+
+    monkeypatch.setenv("MUNNIN_USER_ID", "roy")
+    with pytest.raises(SystemExit, match="belongs to another account.*own database file"):
+        main()
+
+    assert first.query(include_archived=True) == before
+    assert SqliteMemoryRepository(db, user_id="roy").query(include_archived=True) == []
 
 
 def test_archived_moments_import_as_archived(tmp_path: Path) -> None:
