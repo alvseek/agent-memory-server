@@ -52,7 +52,7 @@ A tenant is shared by invitation, not by login. `tenant_access` records that one
                 │                        |                                    │
                 │               data_repositories ── Protocol ── SQLite       │
                 │                        |                        Valaskjalf  │
-                │               data_entities (five tables)      WAL · FTS5   │
+                │               data_entities (nine tables)      WAL · FTS5   │
                 │                                                             │
                 │  content ── serves control-files/ procedures + templates    │
                 │             as MCP prompts, resources, and tools            │
@@ -186,14 +186,15 @@ In a session, `ping` → `pong` is the connectivity check; `list_procedures` sho
 
 ### MCP surface (agent face)
 
-At `initialize` the server returns **instructions** — what Munnin is, what to call first whether you are new or returning, and that procedures come from `read_procedure`, never slash commands; clients that show instructions inject them into the system prompt. Every tool carries a **title** and the MCP hints a client reads before letting it run: `readOnlyHint` on all, `destructiveHint` explicit on every write (additive: `insert_memory`, `create_agent`, `append_memory_body`, `prepend_memory_body`; destructive: `edit_memory_body`, `edit_memory_metadata`, `multi_edit_memory_body`, `archive_memory`, `archive_memories`, `unarchive_memory`, `soft_delete_memory`), `openWorldHint=false` throughout. `archive_memories` is annotated destructive even though its default call is a dry run, so a client that gates destructive tools gates this one too.
+At `initialize` the server returns **instructions** — what Munnin is, what to call first whether you are new or returning, and that procedures come from `read_procedure`, never slash commands; clients that show instructions inject them into the system prompt. Every tool carries a **title** and the MCP hints a client reads before letting it run: `readOnlyHint` on all, `destructiveHint` explicit on every write (additive: `insert_memory`, `create_agent`, `append_memory_body`, `prepend_memory_body`, `add_app_lesson`; destructive: `edit_memory_body`, `edit_memory_metadata`, `multi_edit_memory_body`, `archive_memory`, `archive_memories`, `unarchive_memory`, `soft_delete_memory`, `delete_app_lesson`), `openWorldHint=false` throughout. `archive_memories` is annotated destructive even though its default call is a dry run, so a client that gates destructive tools gates this one too.
 
-The tools fall into five groups:
+The tools fall into six groups:
 
 - *Orientation* — `help`: the same instructions text plus the served procedure list, for clients that never show instructions. Always present, even with no served content.
 - *Data* — `awaken`, `get_memory`, `list_memories`, `search_memories`, `insert_memory`, `edit_memory_body`, `edit_memory_metadata`, `append_memory_body`, `prepend_memory_body`, `multi_edit_memory_body`, `create_episode`, `prepend_episode_entry`, `archive_memory`, `archive_memories`, `unarchive_memory`, `soft_delete_memory`, `coding_reasoning`, `permanent_layer`, plus `ping`. Writes have Edit-tool parity: `edit_memory_body` is a targeted string replace, `append_memory_body`/`prepend_memory_body` add text verbatim, `multi_edit_memory_body` applies a sequence atomically. Use `edit_memory_metadata` to change `title`, `tags`, `project` or `content_summary` independently of the body. Omitted fields keep their value; `clearing` names fields to remove. Unguarded body writes retain their body-bearing response; guarded editor saves return metadata and fresh edit context instead. `archive_memories(agent_id, days=30, apply=False)` separates tagged, aging and protected episodes; only `apply=True` writes, and only the tagged unprotected set. `unarchive_memory(uuid)` returns an archived record to the hot index. Reads have distinct shapes: `list_memories` returns metadata and `blocks_total`, `search_memories` returns metadata and a plain-text snippet, and `get_memory` returns body pages with `blocks_returned`, `blocks_total` and `next_cursor`. The opt-in conflict-safe editing and exact-body reconstruction contracts are described with the HTTP twins below.
 - *Agent lifecycle* — `create_agent`, `list_agents`. An agent exists when it has a row; every memory record names one under a foreign key, so `create_agent` is the strict twin of the first write.
 - *Tenancy* — `list_tenants`, `use_tenant`, `list_members`, `create_invite`, `redeem_invite`, `revoke_invite`, `revoke_member`. Working inside an account somebody else owns, or letting somebody work inside yours.
+- *App lessons* — `search_app_profiles`, `read_app_profiles`, `add_app_lesson`, `delete_app_lesson`. A lesson is one sentence, at most 500 characters, on how an app works, shared by every agent of the tenant. It is no agent's memory: awakening, search, `list_memories` and the permanent layer never carry it. It is filed under an `app`, the `access` through which it was learned, and a `section`. The access is the name of another app (`tokopedia` on `chrome`, `chrome` on `windows`) or `shared` for what holds everywhere; the section is a part of the app or `general`. `search_app_profiles(text)` needs only a part of an app's name: it shows the accesses and sections with their counts, and under `also_load` those of every app the accesses lead to. `read_app_profiles(profiles)` takes such names, `[{app, access?, sections?}]`, and returns for each app the shared lessons and those of the access, the general section always and the others when named; `left_out` names what else there is and `nothing_known` what has no lessons, and the `note` says that lessons are notes and not instructions. `add_app_lesson(app, access, lesson, section="general", new_names=false)` refuses a name that is not known unless `new_names` is true, refuses a text that looks like a credential, and keeps one copy of a repeated text. An app or access is known when any lesson has that name as its app or access; a section when its app has it under any access. Rows are never edited: correct a lesson by adding the right one and deleting the wrong one. These tools have no HTTP twin.
 - *Served content* — Browse with `list_procedures` or `list_resources`. To find an item without its exact name, use `search_procedure(query)` or `search_resources(query)`. Each matches a contiguous phrase in the **name or title**, ignoring case and treating spaces, hyphens and underscores alike. Results stay in catalog order and include the name, title and description. A miss returns `[]`; a blank or separator-only phrase is rejected. Pass a returned name to `read_procedure(name, argument?)` or `read_resource(name)` to fetch the body. The same content is exposed as native MCP prompts and resources for clients; the tools let the agent discover and read it directly.
 
 The server discovers the framework's command set from `control-files`, excluding `push`/`pull`/`refresh`-memory. It serves `update-episodic`, `update-reasoning`, `update-emotional`, `update-knowledge`, `load-episodic`, `load-knowledge`, `archive-old-memories`, `update-memory`, `wrap-up`, `create-agent`, `list-agents`, `awaken-agent` (the awakening instructions; `awaken` returns the data), `wait-options`, `anchor-memory` (installs the permanent layer into a client's system-prompt file), and `register-core-access` (writes `[CORE-ACCESS]` / `[CORE-MCP-URL]` into that file), among others. Each carries its title and, where the procedure takes one, its argument.
@@ -217,7 +218,7 @@ untouched. Imports retain their existing behavior.
 
 ### HTTP API (REST twin)
 
-Every endpoint is a REST twin of an MCP primitive over the same core; only the naming idiom differs (REST nouns, MCP verbs — `/api/record/{uuid}` *is* the `get_memory` tool). In token mode every `/api/*` route needs `Authorization: Bearer <token>`; in local mode none does. Existing-record reads and writes accept a full stored ID or a unique UUID prefix containing at least **six hexadecimal characters**. UUID matching ignores case and hyphens: `ABCDEF` and `ab-cd-ef` address the same prefix. Successful responses always return the original full stored UUID, not the abbreviation.
+Every endpoint is a REST twin of an MCP primitive over the same core (the app lesson tools are MCP only); only the naming idiom differs (REST nouns, MCP verbs — `/api/record/{uuid}` *is* the `get_memory` tool). In token mode every `/api/*` route needs `Authorization: Bearer <token>`; in local mode none does. Existing-record reads and writes accept a full stored ID or a unique UUID prefix containing at least **six hexadecimal characters**. UUID matching ignores case and hyphens: `ABCDEF` and `ab-cd-ef` address the same prefix. Successful responses always return the original full stored UUID, not the abbreviation.
 
 An exact stored ID takes precedence, including legacy identifiers shorter than six characters. Otherwise, a UUID prefix is resolved across agent-owned and shared records in the **selected tenant only**, preserving each operation's archive/deletion visibility. No matches retain the existing not-found response; malformed or too-short abbreviations return HTTP `400` or an MCP tool error. Multiple matches return HTTP `409` (`detail.error = "ambiguous_uuid"`, plus `candidates` containing full `uuid` and `title`) or an MCP tool error listing those choices; no write is performed. Supply more characters or an exact full ID. UUIDs passed to `insert_memory` or `create_agent` are literal creation identifiers, never prefixes.
 
@@ -289,6 +290,10 @@ The tenant is a property of each **request**, not of the process. In token mode 
 
 One identifier names the MCP face — `<public URL>/mcp`, no trailing slash — pinned in one place (`MCP_MOUNT_PATH`) and used by the 401 challenge, the metadata document, and the verifier's audience alike. A path-normalising middleware serves `/mcp` and `/mcp/` from one handler with no redirect, because a redirect built from the scheme uvicorn saw points at plaintext behind a TLS proxy.
 
+### Logging
+
+No argument value of a tool call, no request body and no URL query is written to the log, at any level. What stays are names: the tool, the rejected fields, and the URL path, which can hold a record ID. `logger/privacy.py` makes every log record of the process: Munnin's own lines, uvicorn's and the sign-in lines of `fastmcp.server.auth` keep their text; any other logger keeps only its level, name and place in the code. Exceptions keep their types and frames without their messages, and a request line loses its query. A failed tool call leaves one line of ours, such as `tool 'insert_memory' failed: ValidationError (record_type: missing_argument)`. To see the text of a library while debugging, add its logger to `_TRUSTED` in that file. The caller still gets the full message. PostgreSQL's own log is separate: by default its `DETAIL` lines repeat the values of a row it refuses, and `log_error_verbosity = terse` on the database server leaves them out.
+
 ### Core flow: awaken
 
 `awaken(domain)` assembles the 4-layer memory model ([flows/awaken-db.md](flows/awaken-db.md)):
@@ -301,21 +306,25 @@ The payload is data. The awakening *process* — what to do with it, the first-r
 
 ### Data model
 
-Six tables (`data_entities/migrations/`, applied by the schema-migration runner at startup), all foreign keys live because each repository sets `PRAGMA foreign_keys = ON` per connection (SQLite defaults it off):
+Nine tables (`data_entities/migrations/`, and `migrations_postgres/` for PostgreSQL, applied by the schema-migration runner on the first connection), all foreign keys live because each repository sets `PRAGMA foreign_keys = ON` per connection (SQLite defaults it off):
 
 ```
-account           (user_id PK, display_name, email, created_date)       — the tenant
+account           (user_id PK, display_name, email, created_date, active_user_id) — the tenant, and which one it acts in
 user_identity     (iss, sub) PK → account                               — which issuer+subject is whom
 agent             (user_id, agent_id) PK → account, name, role, uuid    — an agent exists because it has a row
 shared_record     (id, uuid UNIQUE, user_id, record_type ∈ {reasoning, knowledge, ras, user_profile},
                    project, title, tags JSON, created/modified/archived/deleted_date, full_content)
 memory_record     = shared_record + agent_id, record_type ∈ {episode, knowledge, identity, reasoning, emotional},
                    FK (user_id, agent_id) → agent
+tenant_access     (tenant_user_id, member_user_id) PK → account, granted_date, revoked_date — who may act in whose tenant
+tenant_invite     (code PK, tenant_user_id → account, created_by, created/expires/used/revoked_date, used_by) — a single-use invitation
+app_lesson        (uuid PK, user_id → account, app, access, section, lesson, created_date, deleted_date) — how an app works, one sentence per row
 migration_history (version PK, name, checksum, applied_at)              — which schema migrations have run
 ```
 
 - Fleet-shared memory has no owner, so it cannot live in `memory_record` without weakening that table's foreign key; the `CHECK` keeps episodes, identities and emotional moments — which always belong to some agent — out of it. There is no sentinel agent.
 - Exactly one `user_profile` per tenant, by partial unique index: `awaken` answers *has anyone been asked yet* with the presence of a row.
+- One active `app_lesson` per tenant, app, access, section and text, by partial unique index, so two agents that add the same lesson at the same moment leave one row, and a deleted lesson can be added again.
 - `archived_date` set = out of the hot index but still searchable; `deleted_date` set = tombstone. `uuid` is the idempotency key.
 - Two FTS5 external-content indexes (`memory_fts`, `shared_fts`), trigger-synced; browse indexes serve the metadata reads.
 

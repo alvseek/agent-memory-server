@@ -27,9 +27,15 @@ from valaskjalf_memory.opening import Storage
 from valaskjalf_workspace_access import WorkspaceAccess, WorkspaceAccessDenied
 
 from munnin.business_services.episode_page import DEFAULT_MAX_BODY_BYTES
+from munnin.business_services.lesson_service import LessonService
 from munnin.business_services.memory_service import MemoryService
 from munnin.business_services.sharing_service import SharingService, TenantAccessRevoked
+from munnin.data_repositories.app_lesson_repository import (
+    AppLessonRepository,
+    SqliteAppLessonRepository,
+)
 from munnin.data_repositories.memory_repository import MemoryRepository
+from munnin.data_repositories.postgres_app_lesson_repository import PostgresAppLessonRepository
 from munnin.data_repositories.postgres_memory_repository import PostgresMemoryRepository
 from munnin.data_repositories.sharing_repository import SharingRepository
 from munnin.data_repositories.sqlite_memory_repository import SqliteMemoryRepository
@@ -59,6 +65,7 @@ class ServiceFactory:
         self._workspace_access = workspace_access
         self._max_body_bytes = max_body_bytes
         self._storage = Storage(self._open_service, workspace_access)
+        self._lessons = Storage(self._open_lessons, workspace_access)
 
     def _repository(self, user_id: str) -> MemoryRepository:
         if self._backend == "postgres":
@@ -77,13 +84,20 @@ class ServiceFactory:
         remembers, so a fresh instance per request would re-check the migration history on
         every single call. The cached objects hold a path/dsn and a string, so the cost of
         keeping one per tenant is nothing next to that."""
-        if self._workspace_access is not None:
-            try:
-                return self._storage.for_caller(user_id)
-            except WorkspaceAccessDenied as exc:
-                label = self._sharing.account_label(exc.selected_user_id) if self._sharing else None
-                raise TenantAccessRevoked(exc.selected_user_id, label) from exc
-        return self._for_workspace(user_id)
+        return self._for_caller(self._storage, user_id)
+
+    def lessons_for(self, user_id: str) -> LessonService:
+        """The app lessons of the selected workspace, under the same rule as ``for_user``."""
+        return self._for_caller(self._lessons, user_id)
+
+    def _for_caller[View](self, storage: Storage[View], user_id: str) -> View:
+        if self._workspace_access is None:
+            return storage.for_workspace(user_id)
+        try:
+            return storage.for_caller(user_id)
+        except WorkspaceAccessDenied as exc:
+            label = self._sharing.account_label(exc.selected_user_id) if self._sharing else None
+            raise TenantAccessRevoked(exc.selected_user_id, label) from exc
 
     def _for_workspace(self, user_id: str) -> MemoryService:
         """Bind an already-authorized workspace, or a newly-created home for profile seeding."""
@@ -97,6 +111,16 @@ class ServiceFactory:
             # of whose rows are being read, so it is deliberately not per-tenant state.
             max_body_bytes=self._max_body_bytes,
         )
+
+    def _open_lessons(self, user_id: str) -> LessonService:
+        repo: AppLessonRepository
+        if self._backend == "postgres":
+            if not self._db_url:
+                raise ValueError("the postgres backend needs a db_url (MUNNIN_DB_URL)")
+            repo = PostgresAppLessonRepository(self._db_url, user_id=user_id)
+        else:
+            repo = SqliteAppLessonRepository(self._db_path, user_id=user_id)
+        return LessonService(repo)
 
     def sharing_for(self, home_user_id: str) -> SharingService:
         """The sharing rules for one caller, with the selection they have stored.

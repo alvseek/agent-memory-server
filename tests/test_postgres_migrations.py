@@ -110,3 +110,36 @@ def test_generated_tsvector_populates_and_searches() -> None:
                 ("postgres",),
             )
             assert cur.fetchone() == ("x",)
+
+
+def test_the_lesson_migration_only_adds_its_table_to_an_existing_store(monkeypatch) -> None:
+    """A store as the previous release left it: its history is recorded, and only 0005 runs."""
+    every = pgm.known()
+    with psycopg.connect(URL) as conn:
+        _fresh_schema(conn)
+        with monkeypatch.context() as patch:
+            patch.setattr(pgm, "known", lambda: [m for m in every if m.version < "0005"])
+            pgm.ensure_schema(conn)
+        conn.execute("insert into account(user_id, created_date) values ('u','2026-01-01')")
+        conn.commit()
+
+        def columns() -> set[tuple]:
+            return set(conn.execute(
+                "select table_name, column_name, data_type, is_nullable "
+                "from information_schema.columns where table_schema = 'public'"
+            ).fetchall())
+
+        before = columns()
+        assert pgm.ensure_schema(conn) == ["0005_app_lesson"]
+        assert columns() - before == {
+            ("app_lesson", "uuid", "text", "NO"),
+            ("app_lesson", "user_id", "text", "NO"),
+            ("app_lesson", "app", "text", "NO"),
+            ("app_lesson", "access", "text", "NO"),
+            ("app_lesson", "section", "text", "NO"),
+            ("app_lesson", "lesson", "text", "NO"),
+            ("app_lesson", "created_date", "text", "NO"),
+            ("app_lesson", "deleted_date", "text", "YES"),
+        }
+        assert before <= columns()
+        assert conn.execute("select user_id from account").fetchall() == [("u",)]

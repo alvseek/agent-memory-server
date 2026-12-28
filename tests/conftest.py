@@ -42,6 +42,7 @@ from httpx import ASGITransport
 
 from munnin.api_mcp.server import build_mcp
 from munnin.business_services.service_factory import ServiceFactory
+from munnin.configuration.config import Config
 from munnin.content.loader import ContentLoader
 from munnin.data_entities.identity import Account, UserIdentity
 from munnin.data_entities.memory_record import Agent, MemoryRecord
@@ -258,6 +259,35 @@ def memory_repo(request: pytest.FixtureRequest, tmp_path: Path):
         repo = PostgresMemoryRepository(url, user_id=user_id)
     repo.upsert_agent(Agent(user_id=user_id, agent_id="meta", name="Meta", role="r"))
     return repo
+
+
+@pytest.fixture(
+    params=[
+        pytest.param("sqlite", id="sqlite"),
+        pytest.param("postgres", id="postgres", marks=pytest.mark.postgres),
+    ]
+)
+def two_accounts(request: pytest.FixtureRequest, tmp_path: Path) -> Config:
+    """An empty store on either engine with the accounts ``alvi`` and ``roy``, each with a login."""
+    if request.param == "sqlite":
+        config = Config(db_path=tmp_path / "m.db")
+        identity = SqliteIdentityRepository(config.db_path)
+    else:
+        url = _pg_test_url()
+        if not url:
+            pytest.skip("MUNNIN_PG_TEST_URL not set")
+        import psycopg
+
+        with psycopg.connect(url) as conn:
+            name = conn.info.dbname
+            assert name.startswith("pagination_qa_"), f"refusing to reset database {name!r}"
+            conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        config = Config(db_path=tmp_path / "unused.db", db_backend="postgres", db_url=url)
+        identity = PostgresIdentityRepository(url)
+    for user_id in ("alvi", "roy"):
+        identity.ensure_account(Account(user_id=user_id))
+        identity.link_identity(UserIdentity(iss=TEST_ISSUER, sub=user_id, user_id=user_id))
+    return config
 
 
 class AutoAgentRepository(SqliteMemoryRepository):
