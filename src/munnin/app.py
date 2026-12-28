@@ -46,6 +46,7 @@ from munnin.data_repositories.postgres_identity_repository import (
 )
 from munnin.data_repositories.postgres_sharing_repository import PostgresSharingRepository
 from munnin.data_repositories.sharing_repository import SqliteSharingRepository
+from munnin.logger.privacy import keep_values_out_of_logs
 
 #: Where the MCP face is mounted, and therefore the address clients actually connect to.
 #: It is a constant rather than two literals because the resource identifier this server
@@ -404,6 +405,7 @@ def build_app(config: Config | None = None, auth: AuthProvider | None = None) ->
     ``MUNNIN_AUTH=off`` in the config, which ``build_auth`` grants only for a loopback
     public URL; ``local`` below is true exactly when it did.
     """
+    keep_values_out_of_logs()
     config = config or load_config()
     auth = auth if auth is not None else build_auth(config)
     local = auth is None

@@ -12,6 +12,7 @@ import sqlite3
 
 import pytest
 
+from munnin.data_entities import schema_migrations
 from munnin.data_entities.schema_migrations import apply_migrations, known, status
 
 
@@ -72,10 +73,11 @@ def test_an_existing_base_schema_gets_the_ras_migration() -> None:
         "0003_record_content_summary",
         "0004_shared_record_coding_reasoning",
         "0005_tenant_sharing",
+        "0006_app_lesson",
     ]
     assert "'ras'" in _shared_ddl(conn)
     assert "'coding_reasoning'" in _shared_ddl(conn)
-    assert conn.execute("SELECT COUNT(*) FROM migration_history").fetchone()[0] == 5
+    assert conn.execute("SELECT COUNT(*) FROM migration_history").fetchone()[0] == 6
 
 
 def test_the_ras_migration_preserves_rows_and_rebuilds_the_fts_index() -> None:
@@ -165,3 +167,27 @@ def test_the_sharing_migration_upgrades_an_existing_store_without_touching_its_r
     assert conn.execute("SELECT COUNT(*) FROM shared_record").fetchone()[0] == 1
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"tenant_access", "tenant_invite"} <= tables
+
+
+def test_the_lesson_migration_only_adds_its_table_to_an_existing_store(monkeypatch) -> None:
+    """A store as the previous release left it: its history is recorded, and only 0006 runs."""
+    conn = _conn()
+    every = known()
+    with monkeypatch.context() as patch:
+        patch.setattr(schema_migrations, "known", lambda: [m for m in every if m.version < "0006"])
+        apply_migrations(conn)
+    conn.execute("INSERT INTO account (user_id, created_date) VALUES ('alvi','2026-12-27')")
+    conn.commit()
+
+    def objects() -> dict[str, str]:
+        return dict(conn.execute("SELECT name, sql FROM sqlite_master").fetchall())
+
+    before = objects()
+    assert apply_migrations(conn) == ["0006_app_lesson"]
+    after = objects()
+    assert {name: after[name] for name in before} == before
+    assert {"app_lesson", "idx_app_lesson_active"} <= set(after) - set(before)
+    assert [r["name"] for r in conn.execute("PRAGMA table_info(app_lesson)")] == [
+        "uuid", "user_id", "app", "access", "section", "lesson", "created_date", "deleted_date",
+    ]
+    assert conn.execute("SELECT user_id FROM account").fetchone()[0] == "alvi"

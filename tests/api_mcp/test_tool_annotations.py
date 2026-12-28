@@ -35,6 +35,8 @@ READ_ONLY = {
     "permanent_layer",
     "list_tenants",
     "list_members",
+    "search_app_profiles",
+    "read_app_profiles",
 }
 ADDITIVE = {
     "create_episode",
@@ -46,6 +48,7 @@ ADDITIVE = {
     "use_tenant",
     "create_invite",
     "redeem_invite",
+    "add_app_lesson",
 }
 DESTRUCTIVE = {
     "edit_memory_body",
@@ -57,12 +60,14 @@ DESTRUCTIVE = {
     "revoke_member",
     "archive_memories",
     "unarchive_memory",
+    "delete_app_lesson",
 }
 IDEMPOTENT_DESTRUCTIVE = {
     "archive_memory",
     "soft_delete_memory",
     "archive_memories",
     "unarchive_memory",
+    "delete_app_lesson",
 }
 
 

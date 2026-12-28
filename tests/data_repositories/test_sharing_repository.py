@@ -29,7 +29,7 @@ def _now() -> str:
     return datetime.now(tz=UTC).isoformat(timespec="seconds")
 
 
-@pytest.fixture(params=["sqlite", "postgres"])
+@pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)])
 def sharing_repo(request: pytest.FixtureRequest, tmp_path: Path):
     if request.param == "sqlite":
         db = tmp_path / "sharing.db"

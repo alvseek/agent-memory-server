@@ -334,6 +334,7 @@ async def test_tool_surface_is_the_documented_size(tmp_path: Path) -> None:
     # `help` is not a data tool but it is always present: it is the fallback for a client
     # that never shows `instructions`, so it exists whether or not content is served.
     data_tools = [
+        "add_app_lesson",
         "append_memory_body",
         "archive_memories",
         "archive_memory",
@@ -342,6 +343,7 @@ async def test_tool_surface_is_the_documented_size(tmp_path: Path) -> None:
         "create_agent",
         "create_episode",
         "create_invite",
+        "delete_app_lesson",
         "edit_memory_body",
         "edit_memory_metadata",
         "get_memory",
@@ -355,9 +357,11 @@ async def test_tool_surface_is_the_documented_size(tmp_path: Path) -> None:
         "ping",
         "prepend_episode_entry",
         "prepend_memory_body",
+        "read_app_profiles",
         "redeem_invite",
         "revoke_invite",
         "revoke_member",
+        "search_app_profiles",
         "search_memories",
         "soft_delete_memory",
         "unarchive_memory",
@@ -370,7 +374,7 @@ async def test_tool_surface_is_the_documented_size(tmp_path: Path) -> None:
     # a second way - through the one primitive an agent may invoke itself
     async with Client(_mcp_content(tmp_path / "m.db")) as mcp:
         names = sorted(t.name for t in await mcp.list_tools())
-    assert len(names) == 35
+    assert len(names) == 39
     assert names == sorted(
         data_tools
         + [
