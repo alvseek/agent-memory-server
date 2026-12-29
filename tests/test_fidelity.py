@@ -154,7 +154,7 @@ def test_fleet_active_archived_split(_fleet: _Fleet) -> None:
     allep = len(repo.query(agent_id="meta", record_type=RecordType.episode, include_archived=True))
     assert allep > active  # archived episodes exist and are excluded from awaken's hot index
     # a known archived (unindexed) episode is still findable via search
-    hits = repo.search("4layer", include_archived=True)
+    hits = repo.find("4layer").hits  # archived records are included by default
     assert any(r.record_type is RecordType.episode and r.archived_date for r in hits)
 
 

@@ -11,7 +11,7 @@ directly-constructed service would exercise. Every attempt is made through a rou
 caller has, never by reaching into the store.
 
 ``search`` is checked separately from ``query`` on purpose. It reaches records through the
-FTS5 index rather than the browse query — a different code path with its own WHERE clause,
+full-text index rather than the browse query — a different code path with its own WHERE clause,
 and therefore the likeliest place for a leak to survive a change that looked safe.
 """
 
@@ -78,7 +78,7 @@ async def test_alice_can_read_her_own_record(tmp_path: Path) -> None:
         found = await alice.get("/api/search", params={"text": SECRET})
     assert got.status_code == 200
     assert SECRET in got.json()["content"]
-    assert len(found.json()) == 1
+    assert found.json()["total"] == 1
 
 
 @pytest.mark.parametrize(
@@ -120,7 +120,7 @@ async def test_bob_cannot_find_alices_record_by_browsing_or_search(tmp_path: Pat
         searched = await bob.get("/api/search", params={"text": SECRET})
         agents = await bob.get("/api/agents")
     assert queried.json() == []
-    assert searched.json() == [], "FTS index leaked across tenants"
+    assert searched.json() == {"total": 0, "hits": []}, "FTS index leaked across tenants"
     assert agents.json() == [], "Alice's agent is visible to Bob"
 
 
@@ -165,5 +165,5 @@ async def test_isolation_holds_on_the_mcp_face_too(tmp_path: Path) -> None:
         agents = await bob.call_tool("list_agents", {})
 
     assert not got.data
-    assert not found.data, "FTS index leaked across tenants on the MCP face"
+    assert found.data == {"total": 0, "hits": []}, "FTS index leaked across tenants on the MCP face"
     assert not agents.data

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from munnin.data_entities.memory_record import MemoryRecord, RecordType
+from munnin.data_entities.search_hit import Filters
 from munnin.data_repositories.sqlite_memory_repository import SqliteMemoryRepository
 from tests.conftest import AutoAgentRepository
 
@@ -27,6 +28,12 @@ def _rec(uuid: str, content: str, **kw: object) -> MemoryRecord:
     )
     base.update(kw)
     return MemoryRecord(**base)  # type: ignore[arg-type]
+
+
+def _found(repo: SqliteMemoryRepository, text: str, include_archived: bool = True) -> list[str]:
+    """The uuids a word search returns, in order."""
+    page = repo.find(text, filters=Filters(include_archived=include_archived))
+    return [hit.uuid for hit in page.hits]
 
 
 # --- edit ---
@@ -121,7 +128,7 @@ def test_append_reflected_in_search(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     repo.insert(_rec("u1", "hello"))
     repo.append("u1", " goodbye")
-    assert {r.uuid for r in repo.search("goodbye")} == {"u1"}  # FTS re-synced
+    assert set(_found(repo, "goodbye")) == {"u1"}  # FTS re-synced
 
 
 # --- multi_edit ---
@@ -221,21 +228,20 @@ def test_search_matches_and_excludes_deleted(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _seed_search(repo)
     # matches m1 + archived (searchable), NOT m2 (no term), NOT del1 (tombstone)
-    assert {r.uuid for r in repo.search("memory")} == {"m1", "arch1"}
+    assert set(_found(repo, "memory")) == {"m1", "arch1"}
 
 
 def test_search_excludes_archived_when_flag_false(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _seed_search(repo)
-    assert {r.uuid for r in repo.search("memory", include_archived=False)} == {"m1"}
+    assert set(_found(repo, "memory", include_archived=False)) == {"m1"}
 
 
 def test_search_ranks_more_relevant_first(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     repo.insert(_rec("hi", "fork fork fork"))
     repo.insert(_rec("lo", "a b c d e f g h fork i j k"))
-    res = repo.search("fork")
-    assert res[0].uuid == "hi"  # higher term frequency, shorter doc
+    assert _found(repo, "fork")[0] == "hi"  # higher term frequency, shorter doc
 
 
 def test_search_special_chars_do_not_error(tmp_path: Path) -> None:
@@ -243,14 +249,14 @@ def test_search_special_chars_do_not_error(tmp_path: Path) -> None:
     repo.insert(_rec("u1", "hello"))
     # arbitrary punctuation / operators must not raise
     for q in ("C++", 'a "quote', "store≠repo", "AND OR NEAR"):
-        assert repo.search(q) == []
+        assert _found(repo, q) == []
 
 
 def test_search_empty_query_returns_empty(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _seed_search(repo)
-    assert repo.search("") == []
-    assert repo.search("   ") == []
+    assert _found(repo, "") == []
+    assert _found(repo, "   ") == []
 
 
 def test_search_is_tenant_scoped(tmp_path: Path) -> None:
@@ -258,14 +264,14 @@ def test_search_is_tenant_scoped(tmp_path: Path) -> None:
     a = AutoAgentRepository(db, user_id="alvi")
     b = AutoAgentRepository(db, user_id="other")
     a.insert(_rec("u1", "secret memory"))
-    assert {r.uuid for r in a.search("memory")} == {"u1"}
-    assert b.search("memory") == []
+    assert set(_found(a, "memory")) == {"u1"}
+    assert _found(b, "memory") == []
 
 
 def test_search_reflects_edits(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     repo.insert(_rec("u1", "hello world"))
-    assert {r.uuid for r in repo.search("hello")} == {"u1"}
+    assert set(_found(repo, "hello")) == {"u1"}
     repo.edit("u1", "hello", "goodbye")
-    assert repo.search("hello") == []  # FTS re-synced via trigger
-    assert {r.uuid for r in repo.search("goodbye")} == {"u1"}
+    assert _found(repo, "hello") == []  # FTS re-synced via trigger
+    assert set(_found(repo, "goodbye")) == {"u1"}

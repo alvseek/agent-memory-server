@@ -49,6 +49,7 @@ from munnin.content.discovery import catalog_rows
 from munnin.content.loader import ContentLoader
 from munnin.data_entities.app_lesson import GENERAL
 from munnin.data_entities.edit_context import EditConflict
+from munnin.data_entities.search_hit import DEFAULT_LIMIT, MAX_LIMIT
 from munnin.logger.logger import get_logger
 from munnin.logger.privacy import describe
 
@@ -157,6 +158,21 @@ ExpectedTenant = Annotated[
         "precondition not a selector. "
         "Supply together with expected_revision."
     ),
+]
+
+
+SearchKind = Annotated[
+    str | None,
+    Field(description="One memory type, as in list_memories. Omit/null for all types."),
+]
+SearchTag = Annotated[
+    str | None, Field(description="One exact tag, e.g. 'deploy'. Omit/null for any.")
+]
+SearchArchived = Annotated[
+    bool, Field(description="False leaves archived records out; deleted ones never appear.")
+]
+SearchLimit = Annotated[
+    int, Field(description=f"Most hits to return, 1 to {MAX_LIMIT}; total counts them all.")
 ]
 
 
@@ -343,26 +359,75 @@ def build_mcp(
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
 
-    @mcp.tool(title="Full-text search", annotations=_READ)
+    @mcp.tool(title="Search memory by words", annotations=_READ)
     def search_memories(
         text: Annotated[
             str,
             Field(
-                description="Words to find in memory, e.g. 'catalog release'; not a UUID lookup."
+                description="Words or a question, e.g. 'why does the tray icon go stale'; "
+                "not a UUID lookup."
             ),
         ],
-        include_archived: Annotated[
-            bool,
+        agent_id: OptionalAgent = None,
+        record_type: SearchKind = None,
+        project: OptionalProject = None,
+        tag: SearchTag = None,
+        include_archived: SearchArchived = True,
+        limit: SearchLimit = DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """Find memory records by their words; you may type a question. Records with more and
+        rarer words come first. Returns {total, hits}, each hit with a snippet; read a body with
+        get_memory. For an exact phrase, a pattern or several wordings at once, use
+        grep_memories."""
+        try:
+            return _svc().search(
+                text,
+                agent_id=agent_id,
+                record_type=record_type,
+                project=project,
+                tag=tag,
+                include_archived=include_archived,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(title="Search memory by regular expression", annotations=_READ)
+    def grep_memories(
+        pattern: Annotated[
+            str,
             Field(
-                description="True includes archived matches (the default); "
-                "false searches live records only."
+                description="PostgreSQL regular expression, at most 500 characters, e.g. "
+                "'keep-?awake|standby'. ^ and $ match at line ends."
             ),
-        ] = True,
-    ) -> list[dict[str, Any]]:
-        """Search titles, bodies and tags across agent and shared memory. Hits contain snippets;
-        use get_memory for bodies. Includes archived records by default, never deleted ones. Ranking
-        is separate per corpus."""
-        return _svc().search(text, include_archived=include_archived)
+        ],
+        case_sensitive: Annotated[
+            bool, Field(description="True tells upper and lower case apart.")
+        ] = False,
+        agent_id: OptionalAgent = None,
+        record_type: SearchKind = None,
+        project: OptionalProject = None,
+        tag: SearchTag = None,
+        include_archived: SearchArchived = True,
+        limit: SearchLimit = DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """Find records whose title, summary, tags or text match a pattern, newest change
+        first. Returns {total, hits}, each hit with the matching line and, in an episode, its
+        dated entry and a cursor for get_memory. To search by words or a question, best match
+        first, use search_memories."""
+        try:
+            return _svc().grep(
+                pattern,
+                case_sensitive=case_sensitive,
+                agent_id=agent_id,
+                record_type=record_type,
+                project=project,
+                tag=tag,
+                include_archived=include_archived,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
 
     @mcp.tool(title="List the agents", annotations=_READ)
     def list_agents() -> list[dict[str, Any]]:

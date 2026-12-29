@@ -347,6 +347,7 @@ async def test_tool_surface_is_the_documented_size(tmp_path: Path) -> None:
         "edit_memory_body",
         "edit_memory_metadata",
         "get_memory",
+        "grep_memories",
         "help",
         "insert_memory",
         "list_agents",
@@ -374,7 +375,7 @@ async def test_tool_surface_is_the_documented_size(tmp_path: Path) -> None:
     # a second way - through the one primitive an agent may invoke itself
     async with Client(_mcp_content(tmp_path / "m.db")) as mcp:
         names = sorted(t.name for t in await mcp.list_tools())
-    assert len(names) == 39
+    assert len(names) == 40
     assert names == sorted(
         data_tools
         + [

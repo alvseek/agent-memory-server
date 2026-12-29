@@ -25,6 +25,7 @@ READ_ONLY = {
     "get_memory",
     "list_memories",
     "search_memories",
+    "grep_memories",
     "list_agents",
     "list_procedures",
     "search_procedure",
@@ -120,7 +121,18 @@ async def test_every_tool_and_parameter_explains_its_contract(tmp_path: Path) ->
     assert "same record" in get_schema["properties"]["cursor"]["description"]
     assert "6 hex" in get_schema["properties"]["uuid"]["description"]
     assert tools["list_memories"].inputSchema["properties"]["include_archived"]["default"] is False
-    assert tools["search_memories"].inputSchema["properties"]["include_archived"]["default"] is True
+    for name in ("search_memories", "grep_memories"):
+        properties = tools[name].inputSchema["properties"]
+        assert properties["include_archived"]["default"] is True
+        assert properties["limit"]["default"] == 20
+        assert "Omit/null" in properties["tag"]["description"]
+    # Each search says when to use the other, and that words may be a question.
+    assert "grep_memories" in tools["search_memories"].description
+    assert "search_memories" in tools["grep_memories"].description
+    for name in ("search_memories", "grep_memories"):
+        assert "question" in tools[name].description, name
+        assert "{total, hits}" in tools[name].description, name
+    assert tools["grep_memories"].inputSchema["properties"]["case_sensitive"]["default"] is False
     assert tools["archive_memories"].inputSchema["properties"]["apply"]["default"] is False
     assert "whole-tenant access" in tools["create_invite"].description
     assert "every client" in tools["use_tenant"].description

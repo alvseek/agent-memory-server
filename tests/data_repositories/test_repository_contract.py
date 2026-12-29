@@ -3,8 +3,9 @@
 Every test here takes the parametrized ``memory_repo`` fixture (``tests/conftest.py``),
 which yields a SQLite repository for the default run and a PostgreSQL repository under the
 ``postgres`` mark. Same assertions, two engines: the only intended behavioural difference is
-search ranking, which none of these assert on (they check membership, not order), so a pass
-here is the seam holding (high-wizard decision 5).
+word search, where SQLite needs every word and PostgreSQL some, and ranks differently. The
+searches here use one word and at most one match, so a pass is the seam holding (high-wizard
+decision 5).
 
 The full PostgreSQL schema/FTS surface and the identity repository have their own modules.
 """
@@ -24,6 +25,11 @@ from munnin.data_entities.memory_record import (
 )
 
 USER = "alvi"
+
+
+def _found(repo: Any, text: str) -> list[str]:
+    """The uuids a word search returns, agent and shared records together."""
+    return [hit.uuid for hit in repo.find(text).hits]
 
 
 def _mem(agent: str = "meta", content: str = "hello memory", **kw: Any) -> MemoryRecord:
@@ -131,11 +137,11 @@ def test_search_finds_agent_and_shared(memory_repo: Any) -> None:
     miss = _mem(title="other", content="nothing relevant here")
     memory_repo.insert(hit)
     memory_repo.insert(miss)
-    assert [r.uuid for r in memory_repo.search("postgres")] == [hit.uuid]
-    assert memory_repo.search("   ") == []
+    assert _found(memory_repo, "postgres") == [hit.uuid]
+    assert _found(memory_repo, "   ") == []
     shared = _shared(RecordType.reasoning, "reasoning about velocity")
     memory_repo.insert_shared(shared)
-    assert [r.uuid for r in memory_repo.search_shared("velocity")] == [shared.uuid]
+    assert _found(memory_repo, "velocity") == [shared.uuid]
 
 
 def test_shared_record_types_are_enforced(memory_repo: Any) -> None:
@@ -170,7 +176,7 @@ def test_a_project_keyed_episode_is_still_readable(memory_repo: Any) -> None:
     assert [
         r.uuid for r in memory_repo.query(agent_id="meta", record_type=RecordType.episode)
     ] == [ep.uuid]
-    assert [r.uuid for r in memory_repo.search("hello")] == [ep.uuid]
+    assert _found(memory_repo, "hello") == [ep.uuid]
 
 
 def test_a_project_keyed_knowledge_row_is_not_munnin_memory(memory_repo: Any) -> None:
@@ -193,9 +199,8 @@ def test_a_project_keyed_knowledge_row_is_not_munnin_memory(memory_repo: Any) ->
     ] == [ours.uuid]
     assert [r.uuid for r in memory_repo.query(record_type=RecordType.knowledge)] == [ours.uuid]
     assert memory_repo.query(project="hermod-server") == []
-    assert [r.uuid for r in memory_repo.search_shared("shipping")] == [ours.uuid]
-    assert memory_repo.search_shared("hermod") == []
-    assert memory_repo.search("hermod") == []
+    assert _found(memory_repo, "shipping") == [ours.uuid]
+    assert _found(memory_repo, "hermod") == []
 
 
 # --- the metadata write: a field changes without the body being read or rewritten ---
@@ -248,9 +253,9 @@ def test_set_fields_reindexes_a_changed_title(memory_repo: Any) -> None:
     step. A trigger narrowed to `full_content` would fail here and nowhere else."""
     rec = _mem(title="unremarkable", content="body text")
     memory_repo.insert(rec)
-    assert memory_repo.search("needle") == []
+    assert _found(memory_repo, "needle") == []
     memory_repo.set_fields(rec.uuid, title="needle")
-    assert [r.uuid for r in memory_repo.search("needle")] == [rec.uuid]
+    assert _found(memory_repo, "needle") == [rec.uuid]
 
 def test_episode_metadata_projection_carries_no_body(memory_repo: Any) -> None:
     """The archive scan decides on tags and dates, so the projection must not ship the

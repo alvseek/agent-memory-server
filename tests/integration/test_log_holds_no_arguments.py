@@ -46,6 +46,26 @@ class _Server:
 
 @pytest.fixture(params=["usual", "debug"])
 def server(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[_Server]:
+    yield from _start(request.param, tmp_path, {})
+
+
+@pytest.fixture(params=["usual", "debug"])
+def pg_server(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[_Server]:
+    """The same server on PostgreSQL, the only store that runs a pattern."""
+    url = os.getenv("MUNNIN_PG_TEST_URL")
+    if not url:
+        pytest.skip("MUNNIN_PG_TEST_URL not set")
+    import psycopg
+
+    with psycopg.connect(url) as conn:
+        assert conn.info.dbname.startswith("pagination_qa_"), "not a disposable test database"
+        conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+    yield from _start(
+        request.param, tmp_path, {"MUNNIN_DB_BACKEND": "postgres", "MUNNIN_DB_URL": url}
+    )
+
+
+def _start(level: str, tmp_path: Path, store: dict[str, str]) -> Iterator[_Server]:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -54,10 +74,10 @@ def server(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[_Server]:
     env |= {
         "MUNNIN_AUTH": "off", "MUNNIN_PORT": str(port), "MUNNIN_PUBLIC_BASE_URL": url,
         "MUNNIN_DB_PATH": str(tmp_path / "m.db"), "MUNNIN_CONTENT_ROOT": str(tmp_path / "none"),
-        "COLUMNS": "2000", "PYTHONIOENCODING": "utf-8",
+        "COLUMNS": "2000", "PYTHONIOENCODING": "utf-8", **store,
     }
     command = [sys.executable, "-m", "munnin"]
-    if request.param == "debug":
+    if level == "debug":
         env["FASTMCP_LOG_LEVEL"] = "DEBUG"
         command = [sys.executable, "-c", _DEBUG]
     log = tmp_path / "server.log"
@@ -93,6 +113,9 @@ async def test_no_argument_of_a_tool_call_reaches_the_log(server: _Server) -> No
         # The refusals whose message repeats a value, and a value inside a list of models.
         ("get_memory", {"uuid": PASSWORD}),
         ("read_app_profiles", {"profiles": [{"app": "editor", "access": [PASSWORD]}]}),
+        # The searches this store refuses: a pattern, and a filter.
+        ("grep_memories", {"pattern": PASSWORD}),
+        ("search_memories", {"text": SECRET, "tag": PASSWORD}),
     ]
     async with Client(f"{server.url}/mcp") as mcp:
         answers = []
@@ -114,6 +137,8 @@ async def test_no_argument_of_a_tool_call_reaches_the_log(server: _Server) -> No
     assert "tool 'insert_memory' failed: ValidationError (content: string_type)" in log
     assert "tool 'insert_memory' failed: ToolError from ValueError" in log
     assert "failed: ValidationError (profiles.0.access: string_type)" in log
+    assert "tool 'grep_memories' failed: ToolError from NeedsPostgres" in log
+    assert "tool 'search_memories' failed: ToolError from NeedsPostgres" in log
     assert "memory_service.py" in log  # where the unplanned refusal came from
     # The caller still reads what is wrong.
     assert "access" in answers[0] and "Missing required argument" in answers[0]
@@ -159,7 +184,55 @@ async def test_no_http_value_reaches_the_log(server: _Server) -> None:
         assert (await http.post("/api/insert", json=body)).status_code == 200
         assert (await http.get("/api/search", params={"text": SECRET})).status_code == 200
         assert (await http.get("/api/query", params={"project": SECRET})).status_code == 200
+        assert (await http.get("/api/grep", params={"pattern": SECRET})).status_code == 400
+        assert (await http.get("/api/search", params={"text": SECRET, "tag": SECRET})
+                ).status_code == 400
     log = server.log()
     assert SECRET not in log
     assert '"GET /api/search?... HTTP/1.1" 200' in log
+    assert '"GET /api/grep?... HTTP/1.1" 400' in log
     assert '"POST /api/insert HTTP/1.1" 422' in log
+
+
+#: Takes PostgreSQL far past the time limit on the record below, and carries the secret.
+SLOW = rf"(.*)(.*)(.*)\3\2\1$|{SECRET}"
+
+
+@pytest.mark.postgres
+async def test_no_pattern_reaches_the_log_also_when_invalid_or_stopped(pg_server: _Server) -> None:
+    slow = {"scope": "shared", "record_type": "ras", "content": "ab" * 500 + "c"}
+    async with Client(f"{pg_server.url}/mcp") as mcp:
+        await mcp.call_tool("insert_memory", slow)
+        answers = {}
+        for name, tool, arguments in (
+            ("invalid", "grep_memories", {"pattern": f"({SECRET}"}),
+            ("stopped", "grep_memories", {"pattern": SLOW}),
+            ("too long", "grep_memories", {"pattern": SECRET * 40}),
+            ("long text", "search_memories", {"text": SECRET * 80}),
+        ):
+            with pytest.raises(ToolError) as refusal:
+                await mcp.call_tool(tool, arguments)
+            answers[name] = str(refusal.value)
+        # Accepted searches count too, filters included.
+        await mcp.call_tool("grep_memories", {"pattern": SECRET, "tag": SECRET})
+        await mcp.call_tool("search_memories", {"text": SECRET, "project": SECRET})
+    async with httpx.AsyncClient(base_url=pg_server.url, timeout=20) as http:
+        for route, params, status in (
+            ("/api/grep", {"pattern": f"({SECRET}"}, 400),
+            ("/api/grep", {"pattern": SLOW}, 400),
+            ("/api/grep", {"pattern": SECRET, "agent_id": SECRET}, 200),
+            ("/api/search", {"text": SECRET, "tag": SECRET}, 200),
+        ):
+            assert (await http.get(route, params=params)).status_code == status, (route, params)
+
+    log = pg_server.log()
+    assert SECRET not in log
+    assert "tool 'grep_memories' failed: ToolError from InvalidPattern" in log
+    assert "tool 'grep_memories' failed: ToolError from PatternTimeout" in log
+    assert "tool 'search_memories' failed: ToolError from ValueError" in log
+    assert '"GET /api/grep?... HTTP/1.1" 400' in log
+    # The caller still reads what is wrong, without the pattern.
+    assert "parentheses" in answers["invalid"]
+    assert "longer than 3 seconds" in answers["stopped"]
+    assert "500" in answers["too long"] and "1000" in answers["long text"]
+    assert all(SECRET not in answer for answer in answers.values())

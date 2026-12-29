@@ -62,6 +62,7 @@ from munnin.data_entities.record_reference import (
     AmbiguousRecordReference,
     InvalidRecordReference,
 )
+from munnin.data_entities.search_hit import DEFAULT_LIMIT
 
 _UNAUTHENTICATED = {"WWW-Authenticate": "Bearer"}
 
@@ -398,11 +399,59 @@ def build_router(
 
     @api.get("/api/search")
     def search(
-        text: str, include_archived: bool = True, svc: MemoryService = Depends(_tenant_service)
-    ) -> list[dict[str, Any]]:
-        """Full-text keyword search — metadata plus a plain-text ``snippet``, never a body.
-        Read a hit with ``GET /api/record/{uuid}`` when it is worth opening."""
-        return svc.search(text, include_archived=include_archived)
+        text: str,
+        agent_id: str | None = None,
+        record_type: str | None = None,
+        project: str | None = None,
+        tag: str | None = None,
+        include_archived: bool = True,
+        limit: int = DEFAULT_LIMIT,
+        svc: MemoryService = Depends(_tenant_service),
+    ) -> dict[str, Any]:
+        """Word search, best match first: ``{total, hits}``, each hit metadata plus a
+        plain-text ``snippet``, never a body. Read a hit with ``GET /api/record/{uuid}``. For
+        an exact pattern use ``/api/grep``. Bad input is a 400."""
+        try:
+            return svc.search(
+                text,
+                agent_id=agent_id,
+                record_type=record_type,
+                project=project,
+                tag=tag,
+                include_archived=include_archived,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @api.get("/api/grep")
+    def grep(
+        pattern: str,
+        case_sensitive: bool = False,
+        agent_id: str | None = None,
+        record_type: str | None = None,
+        project: str | None = None,
+        tag: str | None = None,
+        include_archived: bool = True,
+        limit: int = DEFAULT_LIMIT,
+        svc: MemoryService = Depends(_tenant_service),
+    ) -> dict[str, Any]:
+        """Regex search, newest change first: ``{total, hits}``, each hit with the matching
+        line and, in an episode, its dated entry and cursor. An invalid, too long or too slow
+        pattern, and any request on the SQLite store, is a 400."""
+        try:
+            return svc.grep(
+                pattern,
+                case_sensitive=case_sensitive,
+                agent_id=agent_id,
+                record_type=record_type,
+                project=project,
+                tag=tag,
+                include_archived=include_archived,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @api.get("/api/agents")
     def list_agents(svc: MemoryService = Depends(_tenant_service)) -> list[dict[str, Any]]:

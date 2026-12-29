@@ -261,7 +261,7 @@ def test_archive_drops_from_hot_index_but_searchable(tmp_path: Path) -> None:
     ack = svc.archive("k1")
     assert ack == {"uuid": "k1", "status": "archived"}
     assert svc.query(agent_id="meta") == []
-    assert [r["uuid"] for r in svc.search("findable")] == ["k1"]
+    assert [r["uuid"] for r in svc.search("findable")["hits"]] == ["k1"]
 
 
 def test_soft_delete_excluded_everywhere(tmp_path: Path) -> None:
@@ -273,7 +273,7 @@ def test_soft_delete_excluded_everywhere(tmp_path: Path) -> None:
     assert ack == {"uuid": "k1", "status": "deleted"}
     assert svc.get("k1") is None
     assert svc.query(agent_id="meta", include_archived=True) == []
-    assert svc.search("gone") == []
+    assert svc.search("gone") == {"total": 0, "hits": []}
 
 
 @pytest.mark.parametrize("scope", ["agent", "shared"])

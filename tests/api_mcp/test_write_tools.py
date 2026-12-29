@@ -82,7 +82,7 @@ async def test_edit_archive_search(tmp_path: Path) -> None:
         await client.call_tool("archive_memory", {"uuid": "k1"})
         assert (await client.call_tool("list_memories", {"agent_id": "meta"})).data == []
         hits = await client.call_tool("search_memories", {"text": "token"})
-        assert [r["uuid"] for r in hits.data] == ["k1"]
+        assert [r["uuid"] for r in hits.data["hits"]] == ["k1"]
 
 
 async def test_append_prepend_multi_edit_tools(tmp_path: Path) -> None:

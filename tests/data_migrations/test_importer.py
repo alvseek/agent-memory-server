@@ -147,7 +147,7 @@ def test_archived_episode_split(tmp_path: Path) -> None:
     archived = next(e for e in allep if e.title == "old-session")  # date prefix dropped
     assert archived.archived_date == "2025-01-01"
     # archived is out of the hot index but still searchable
-    assert any(r.title == "old-session" for r in repo.search("archived"))
+    assert any(r.title == "old-session" for r in repo.find("archived").hits)
 
 
 def test_project_knowledge_skipped(tmp_path: Path) -> None:

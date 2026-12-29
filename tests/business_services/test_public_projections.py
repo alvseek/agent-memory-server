@@ -115,9 +115,9 @@ def test_a_search_hit_carries_a_snippet_and_no_body(tmp_path: Path) -> None:
         content_summary="a searchable note", agent_id="meta", record_type="episode",
         content="the pangolin lives in this body", uuid="ep000001",
     )
-    hits = svc.search("pangolin")
-    assert len(hits) == 1
-    hit = hits[0]
+    page = svc.search("pangolin")
+    assert set(page) == {"total", "hits"} and page["total"] == 1
+    (hit,) = page["hits"]
     assert "content" not in hit and "full_content" not in hit
     assert "pangolin" in hit["snippet"]
     assert hit["uuid"] == "ep000001" and hit["agent_id"] == "meta"
@@ -130,7 +130,7 @@ def test_both_corpora_are_grouped_and_owner_absence_labels_the_fleet(tmp_path: P
         content="pangolin in agent memory", uuid="ep000001",
     )
     svc.insert(scope="shared", record_type="reasoning", title="Fleet", content="pangolin rule")
-    hits = svc.search("pangolin")
+    hits = svc.search("pangolin")["hits"]
     assert [hit.get("agent_id") for hit in hits] == ["meta", None]
     assert all("snippet" in hit for hit in hits)
 
@@ -146,15 +146,15 @@ def test_search_never_returns_a_deleted_record_and_keeps_archived_by_default(
         )
     svc.archive("ep000001")
     svc.soft_delete("ep000002")
-    assert [h["uuid"] for h in svc.search("wombat")] == ["ep000001"]
-    assert svc.search("wombat", include_archived=False) == []
+    assert [h["uuid"] for h in svc.search("wombat")["hits"]] == ["ep000001"]
+    assert svc.search("wombat", include_archived=False) == {"total": 0, "hits": []}
 
 
 @pytest.mark.parametrize("query", ["", "   "])
 def test_a_blank_search_is_empty(tmp_path: Path, query: str) -> None:
     svc = _service(tmp_path)
     _episode(svc, "ep000001", project=None)
-    assert svc.search(query) == []
+    assert svc.search(query) == {"total": 0, "hits": []}
 
 
 # --- cross-tenant control -------------------------------------------------------------
@@ -174,4 +174,4 @@ def test_neither_projection_crosses_a_tenant_boundary(tmp_path: Path) -> None:
         content="pangolin", uuid="ep000001",
     )
     assert theirs.query() == []
-    assert theirs.search("pangolin") == []
+    assert theirs.search("pangolin") == {"total": 0, "hits": []}

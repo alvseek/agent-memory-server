@@ -76,9 +76,9 @@
 
 - [ ] As the demo account: `awaken` for an agent name you know exists in Alvi's store → empty or "no such agent", never Alvi's payload.
 - [ ] As the demo account: `GET /api/record/{uuid}` with a uuid copied from Alvi's store → **404**.
-- [ ] As the demo account: `GET /api/search?text=<a phrase you know is in Alvi's memory>` → **empty array**. Search reaches rows through the FTS index rather than the browse query, so it is the likeliest place for a leak to survive.
+- [ ] As the demo account: `GET /api/search?text=<a phrase you know is in Alvi's memory>` and `GET /api/grep?pattern=<the same phrase>` → **`{"total": 0, "hits": []}`**. Search reaches rows through the full-text index and its own SQL rather than the browse query, so it is the likeliest place for a leak to survive.
 - [ ] As the demo account: `GET /api/agents` → empty, not Alvi's roster.
-- [ ] Repeat the previous three over the **MCP** face. The two faces resolve their tenant by different mechanisms and could hold the boundary differently.
+- [ ] Repeat the previous checks over the **MCP** face (`search_memories`, `grep_memories`). The two faces resolve their tenant by different mechanisms and could hold the boundary differently.
 - [ ] As the demo account, `POST /api/insert` naming one of Alvi's agents → **400** with a "no agent … exists for this account" message, **not 500**. *(This was a real defect: the constraint held but surfaced as an unhandled database error.)*
 
 ### Regressions to check deliberately

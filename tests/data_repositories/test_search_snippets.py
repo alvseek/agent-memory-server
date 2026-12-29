@@ -1,5 +1,5 @@
-"""Snippet search on both real engines: ``snippet()`` on SQLite FTS5, ``ts_headline`` on
-PostgreSQL.
+"""Word search (``find``) on both real engines: ``snippet()`` on SQLite FTS5, ``ts_headline``
+on PostgreSQL.
 
 ``memory_repo`` is the engine seat — SQLite in the default suite, the same assertions against
 a real PostgreSQL once ``MUNNIN_PG_TEST_URL`` names a disposable test database. Nothing here
@@ -16,6 +16,7 @@ from __future__ import annotations
 import pytest
 
 from munnin.data_entities.memory_record import MemoryRecord, RecordType, SharedRecord
+from munnin.data_entities.search_hit import Filters
 
 BODY = " ".join(["filler"] * 60) + " pangolin lives here " + " ".join(["tail"] * 60)
 
@@ -28,9 +29,13 @@ def _record(uuid: str, *, title: str, content: str, tags: list[str] | None = Non
     )
 
 
+def _hits(repo, text: str, **filters: object) -> list:
+    return list(repo.find(text, filters=Filters(**filters)).hits)
+
+
 def test_a_body_match_returns_metadata_and_a_bounded_snippet(memory_repo) -> None:
     memory_repo.insert(_record("hit00001", title="A note", content=BODY))
-    hits = memory_repo.search_with_snippet("pangolin")
+    hits = _hits(memory_repo, "pangolin")
     assert len(hits) == 1
     hit = hits[0]
     assert hit.uuid == "hit00001"
@@ -44,7 +49,7 @@ def test_a_body_match_returns_metadata_and_a_bounded_snippet(memory_repo) -> Non
 def test_a_title_only_match_still_yields_a_hit_and_a_snippet(memory_repo) -> None:
     """The body says nothing about the term; the title does. It must not disappear."""
     memory_repo.insert(_record("hit00002", title="rollout notes", content="unrelated words"))
-    hits = memory_repo.search_with_snippet("rollout")
+    hits = _hits(memory_repo, "rollout")
     assert [hit.uuid for hit in hits] == ["hit00002"]
     assert hits[0].snippet.strip()
 
@@ -53,49 +58,48 @@ def test_a_tag_only_match_still_yields_a_hit_and_a_snippet(memory_repo) -> None:
     memory_repo.insert(
         _record("hit00003", title="A plain note", content="nothing relevant", tags=["aardvark"])
     )
-    hits = memory_repo.search_with_snippet("aardvark")
+    hits = _hits(memory_repo, "aardvark")
     assert [hit.uuid for hit in hits] == ["hit00003"]
     assert hits[0].snippet.strip()
 
 
 def test_hyphenated_and_punctuated_bodies_are_found_by_their_terms(memory_repo) -> None:
-    """Both engines index the words inside ``foo-bar``/``baz_qux``, which is the behaviour
-    the existing parity coverage pins. The *query* side keeps its own engine contract:
-    SQLite matches the hyphenated string literally, PostgreSQL's ``plainto_tsquery``
-    requires every part — a pre-existing difference this change does not touch."""
+    """Both engines index the words inside ``foo-bar``/``baz_qux``, so each part finds the
+    record on its own."""
     memory_repo.insert(
         _record("hit00004", title="end-to-end", content="foo-bar and baz_qux tokenization")
     )
     for term in ("foo", "bar", "baz", "qux", "tokenization", "end"):
-        assert [h.uuid for h in memory_repo.search_with_snippet(term)] == ["hit00004"], term
+        assert [h.uuid for h in _hits(memory_repo, term)] == ["hit00004"], term
     # The matched term appears in the excerpt, so the window is on the matching text.
-    assert "tokenization" in memory_repo.search_with_snippet("tokenization")[0].snippet
+    assert "tokenization" in _hits(memory_repo, "tokenization")[0].snippet
 
 
 def test_non_ascii_text_round_trips_into_the_snippet(memory_repo) -> None:
     memory_repo.insert(_record("hit00005", title="Une note", content="le caf\u00e9 est na\u00efve"))
-    hits = memory_repo.search_with_snippet("caf\u00e9")
+    hits = _hits(memory_repo, "caf\u00e9")
     assert [h.uuid for h in hits] == ["hit00005"]
     assert "caf\u00e9" in hits[0].snippet
 
 
-def test_membership_matches_the_full_entity_search(memory_repo) -> None:
-    """The projection changes what travels, not what matches."""
+def test_the_limit_cuts_the_hits_and_the_total_counts_them_all(memory_repo) -> None:
+    """Without the total, a page cut at the limit would look complete."""
     for uuid, title, content in (
         ("hit00006", "first", "memory belongs here"),
         ("hit00007", "memory in the title", "nothing"),
-        ("hit00008", "third", "unrelated body"),
+        ("hit00008", "third", "memory in the body"),
     ):
         memory_repo.insert(_record(uuid, title=title, content=content))
-    for query in ("memory", "first", "nothing"):
-        full = {row.uuid for row in memory_repo.search(query)}
-        snippets = {hit.uuid for hit in memory_repo.search_with_snippet(query)}
-        assert full == snippets
+    page = memory_repo.find("memory", limit=2)
+    assert page.total == 3
+    assert len(page.hits) == 2
+    assert memory_repo.find("memory").total == 3
 
 
-def test_no_match_is_an_empty_list(memory_repo) -> None:
+def test_no_match_is_an_empty_page(memory_repo) -> None:
     memory_repo.insert(_record("hit00009", title="A note", content="ordinary words"))
-    assert memory_repo.search_with_snippet("zzzznotpresent") == []
+    page = memory_repo.find("zzzznotpresent")
+    assert (page.total, list(page.hits)) == (0, [])
 
 
 def test_archived_is_searchable_by_default_and_deleted_never(memory_repo) -> None:
@@ -103,28 +107,27 @@ def test_archived_is_searchable_by_default_and_deleted_never(memory_repo) -> Non
     memory_repo.insert(_record("hit00011", title="Deleted", content="wombat"))
     memory_repo.archive("hit00010")
     memory_repo.soft_delete("hit00011")
-    assert [h.uuid for h in memory_repo.search_with_snippet("wombat")] == ["hit00010"]
-    assert memory_repo.search_with_snippet("wombat", include_archived=False) == []
+    assert [h.uuid for h in _hits(memory_repo, "wombat")] == ["hit00010"]
+    assert _hits(memory_repo, "wombat", include_archived=False) == []
 
 
-def test_the_shared_corpus_has_its_own_snippet_read(memory_repo) -> None:
+def test_a_shared_record_is_found_with_a_snippet_and_no_owner(memory_repo) -> None:
     memory_repo.insert_shared(
         SharedRecord(
             uuid="shared01", user_id="", record_type=RecordType.reasoning,
             title="Slow is fast", full_content="be thorough, always", tags=[],
         )
     )
-    hits = memory_repo.search_shared_with_snippet("thorough")
+    hits = _hits(memory_repo, "thorough")
     assert [h.uuid for h in hits] == ["shared01"]
     assert "thorough" in hits[0].snippet
-    # The agent corpus read does not see fleet memory, and the reverse holds too.
-    assert memory_repo.search_with_snippet("thorough") == []
+    assert hits[0].agent_id is None
 
 
 def test_the_snippet_is_plain_text_on_both_engines(memory_repo) -> None:
     """Neither engine's highlight markup may leak: a prompt is not an HTML document."""
     memory_repo.insert(_record("hit00012", title="Highlight", content="the pangolin again"))
-    snippet = memory_repo.search_with_snippet("pangolin")[0].snippet
+    snippet = _hits(memory_repo, "pangolin")[0].snippet
     assert pangolin_count(snippet) == 1
     for marker in ("<b>", "</b>", "<mark>", "* *"):
         assert marker not in snippet
@@ -137,4 +140,5 @@ def pangolin_count(text: str) -> int:
 @pytest.mark.parametrize("query", ["", "   "])
 def test_a_blank_query_returns_nothing(memory_repo, query: str) -> None:
     memory_repo.insert(_record("hit00013", title="A note", content="words"))
-    assert memory_repo.search_with_snippet(query) == []
+    assert memory_repo.find(query).total == 0
+    assert _hits(memory_repo, query) == []

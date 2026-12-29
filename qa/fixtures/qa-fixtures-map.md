@@ -10,7 +10,6 @@
 | Material | Location | Grade | Notes (prior annotations retained verbatim where present) |
 |---|---|---|---|
 | qa/fixtures/README.md | [README.md](README.md) | exists-documented | Header convention + the fidelity rule. As of today one fixture exists that follows them |
-| qa/fixtures/postgres-search-parity.md | [postgres-search-parity.md](postgres-search-parity.md) | exists-documented |  |
 | qa/fixtures/profile-source.sh | [profile-source.sh](profile-source.sh) | exists-documented | Built 2026-08-21 by /build-qa-test. Four modes (`present`/`absent`/`markerless`/`blank-vision`) assembling a throwaway import source root; composes with `seed-meta.sh` via `MUNNIN_IMPORT_SOURCE`. Chain-run, fidelity-checked against the real authoring script, teardown-clean. The category's first real fixture |
 | tests/api_http/test_awaken_faces.py | [../../tests/api_http/test_awaken_faces.py](../../tests/api_http/test_awaken_faces.py) | exists-tribal | Same shape: reusable end-state builders that only one module can reach. Unchanged |
 | tests/api_http/test_record_prefix_faces.py | [../../tests/api_http/test_record_prefix_faces.py](../../tests/api_http/test_record_prefix_faces.py) | exists-documented | Prefix addressing contract; temporary real-engine data, no extra upstream fixture. Linked from QA README/root map. |

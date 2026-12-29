@@ -30,7 +30,7 @@ from munnin.data_entities.memory_record import (
     SharedRecord,
     validate_domain,
 )
-from munnin.data_entities.search_hit import SearchHit
+from munnin.data_entities.search_hit import DEFAULT_LIMIT, Filters, GrepHit, SearchHit
 from munnin.data_repositories.memory_repository import MemoryRepository
 
 #: How many timestamp groups an awakening carries. The agreed bounded starting context: the
@@ -176,6 +176,47 @@ def _hit(h: SearchHit) -> dict[str, Any]:
         "archived_date": h.archived_date,
         "snippet": h.snippet,
     }
+
+
+def _grep_hit(h: GrepHit) -> dict[str, Any]:
+    """A regex hit: the record's metadata, the field that matched and its matching line.
+
+    ``entry`` and ``cursor`` are the dated heading above the line in an episode and the
+    cursor ``get`` opens that entry at; both are null otherwise. No body, as for ``_hit``."""
+    return {
+        "uuid": h.uuid,
+        **({"agent_id": h.agent_id} if h.agent_id is not None else {}),
+        "record_type": h.record_type.value,
+        "project": h.project,
+        "title": h.title,
+        "content_summary": h.content_summary,
+        "tags": h.tags,
+        "created_date": h.created_date,
+        "modified_date": h.modified_date,
+        "archived_date": h.archived_date,
+        "matched_in": h.matched_in,
+        "line": h.line,
+        "entry": h.entry,
+        "cursor": h.cursor,
+    }
+
+
+def _filters(
+    agent_id: str | None,
+    record_type: str | None,
+    project: str | None,
+    tag: str | None,
+    include_archived: bool,
+) -> Filters:
+    """What a search narrows by. ``record_type`` is coerced to the enum, as ``query`` does
+    (invalid → ``ValueError``), and an empty one means any type, as there."""
+    return Filters(
+        agent_id=agent_id,
+        record_type=RecordType(record_type) if record_type else None,
+        project=project,
+        tag=tag,
+        include_archived=include_archived,
+    )
 
 
 def _episode_metadata(m: EpisodeMetadata) -> dict[str, Any]:
@@ -580,30 +621,58 @@ class MemoryService:
             for r in rows
         ]
 
-    def search(self, text: str, *, include_archived: bool = True) -> list[dict[str, Any]]:
-        """Full-text keyword search over content + title + tags, across **both** corpora.
+    def search(
+        self,
+        text: str,
+        *,
+        agent_id: str | None = None,
+        record_type: str | None = None,
+        project: str | None = None,
+        tag: str | None = None,
+        include_archived: bool = True,
+        limit: int = DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """Word search across agent and fleet-shared memory: ``{total, hits}``.
 
-        The result is a *hit*, not a record: the same metadata a browse entry carries plus a
-        backend-generated plain-text ``snippet``, and no body in either field spelling. That
-        is what a keyword lookup asks for — a match — and it is why a search over a whole
-        store no longer transports every body it touched. Read the record itself with
-        ``get`` when the match is worth opening.
+        A *hit* is not a record: the metadata a browse entry carries plus a plain-text
+        ``snippet``, and no body. Read the record with ``get`` when the match is worth opening.
+        ``total`` counts every match, so a page cut at ``limit`` does not look complete.
 
-        Archived rows are searchable by default; soft-deleted never surface. The two groups
-        arrive from two indexes because FTS5 external-content binds one index to one table,
-        and they are concatenated rather than interleaved by score: bm25 ranks per corpus, so
-        the numbers are not comparable across the join. Within each group the ranking is the
-        real one. Agent hits carry ``agent_id``; fleet hits do not, which is the whole
-        labelling the caller needs."""
-        return [
-            _hit(h)
-            for h in (
-                *self._repo.search_with_snippet(text, include_archived=include_archived),
-                *self._repo.search_shared_with_snippet(
-                    text, include_archived=include_archived
-                ),
-            )
-        ]
+        On PostgreSQL a record matches with some of the words, better matches first, in one
+        list; on SQLite every word must match and the filters other than ``include_archived``
+        are refused (see the repository). Archived rows are included by default; soft-deleted
+        rows never surface. Agent hits carry ``agent_id``; fleet hits do not. Bad input raises
+        ``ValueError``."""
+        page = self._repo.find(
+            text,
+            filters=_filters(agent_id, record_type, project, tag, include_archived),
+            limit=limit,
+        )
+        return {"total": page.total, "hits": [_hit(h) for h in page.hits]}
+
+    def grep(
+        self,
+        pattern: str,
+        *,
+        case_sensitive: bool = False,
+        agent_id: str | None = None,
+        record_type: str | None = None,
+        project: str | None = None,
+        tag: str | None = None,
+        include_archived: bool = True,
+        limit: int = DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        """Regex search over titles, summaries, tags and texts, newest change first:
+        ``{total, hits}``, each hit with the line that matched and, for an episode, the dated
+        entry and the cursor ``get`` opens it at. PostgreSQL only. An invalid, too long or
+        too slow pattern raises a ``ValueError`` whose message never holds the pattern."""
+        page = self._repo.grep(
+            pattern,
+            case_sensitive=case_sensitive,
+            filters=_filters(agent_id, record_type, project, tag, include_archived),
+            limit=limit,
+        )
+        return {"total": page.total, "hits": [_grep_hit(h) for h in page.hits]}
 
     def create_agent(
         self,

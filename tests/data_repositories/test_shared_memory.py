@@ -26,6 +26,7 @@ from munnin.data_entities.memory_record import (
     RecordType,
     SharedRecord,
 )
+from munnin.data_entities.search_hit import Filters
 from munnin.data_repositories.sqlite_memory_repository import SqliteMemoryRepository
 from tests.conftest import seed_account
 
@@ -214,9 +215,16 @@ def test_shared_memory_is_tenancy_scoped(tmp_path: Path) -> None:
 # --- the search split ---
 
 
-def test_each_search_returns_only_its_own_corpus(tmp_path: Path) -> None:
+def _found(repo: SqliteMemoryRepository, text: str, **filters: object) -> list[tuple]:
+    """``(uuid, agent_id)`` of every hit of a word search, in order."""
+    page = repo.find(text, filters=Filters(**filters))  # type: ignore[arg-type]
+    return [(hit.uuid, hit.agent_id) for hit in page.hits]
+
+
+def test_search_reads_both_corpora_and_labels_each_hit(tmp_path: Path) -> None:
     """FTS5 external-content binds one index to one table, so the split is the schema's
-    doing. What matters here is that neither index leaks into the other's results."""
+    doing. What matters here is that each hit says which corpus it came from: an agent's
+    carries its ``agent_id``, a fleet hit none."""
     repo = _seeded(tmp_path)
     repo.insert(
         MemoryRecord(
@@ -226,16 +234,7 @@ def test_each_search_returns_only_its_own_corpus(tmp_path: Path) -> None:
     )
     repo.insert_shared(_shared("s3", full_content="a shibboleth in fleet memory"))
 
-    assert [r.uuid for r in repo.search("shibboleth")] == ["a3"]
-    assert [r.uuid for r in repo.search_shared("shibboleth")] == ["s3"]
-
-
-def test_search_results_carry_their_own_type(tmp_path: Path) -> None:
-    repo = _seeded(tmp_path)
-    (agent_hit,) = repo.search("identity")
-    (fleet_hit,) = repo.search_shared("knowledge")
-    assert isinstance(agent_hit, MemoryRecord)
-    assert not isinstance(fleet_hit, MemoryRecord)
+    assert _found(repo, "shibboleth") == [("a3", "meta"), ("s3", None)]
 
 
 def test_search_shared_excludes_deleted_and_gates_archived(tmp_path: Path) -> None:
@@ -243,8 +242,8 @@ def test_search_shared_excludes_deleted_and_gates_archived(tmp_path: Path) -> No
     repo.insert_shared(_shared("live", full_content="findme live"))
     repo.insert_shared(_shared("arch", full_content="findme arch", archived_date="2026-02-01"))
     repo.insert_shared(_shared("del", full_content="findme del", deleted_date="2026-02-01"))
-    assert {r.uuid for r in repo.search_shared("findme")} == {"live", "arch"}
-    assert {r.uuid for r in repo.search_shared("findme", include_archived=False)} == {"live"}
+    assert {uuid for uuid, _ in _found(repo, "findme")} == {"live", "arch"}
+    assert _found(repo, "findme", include_archived=False) == [("live", None)]
 
 
 def test_shared_search_survives_fts_operator_syntax(tmp_path: Path) -> None:
@@ -252,8 +251,8 @@ def test_shared_search_survives_fts_operator_syntax(tmp_path: Path) -> None:
     same `_to_fts_query`, but a second index is a second chance to wire it wrongly."""
     repo = _repo(tmp_path)
     repo.insert_shared(_shared("s1", full_content="store≠repo and C++ notes"))
-    assert {r.uuid for r in repo.search_shared("C++")} == {"s1"}
-    assert list(repo.search_shared("   ")) == []
+    assert _found(repo, "C++") == [("s1", None)]
+    assert _found(repo, "   ") == []
 
 
 def test_shared_search_reindexes_after_a_rewrite(tmp_path: Path) -> None:
@@ -262,4 +261,4 @@ def test_shared_search_reindexes_after_a_rewrite(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     repo.insert_shared(_shared("s1", full_content="original"))
     repo.append("s1", " appended-token")
-    assert {r.uuid for r in repo.search_shared("appended-token")} == {"s1"}
+    assert _found(repo, "appended-token") == [("s1", None)]

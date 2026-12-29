@@ -89,7 +89,7 @@ async def test_archive_then_search(tmp_path: Path) -> None:
         assert a.json() == {"uuid": "k1", "status": "archived"}
         assert (await c.get("/api/query", params={"agent_id": "meta"})).json() == []
         s = await c.get("/api/search", params={"text": "findable"})
-        assert [row["uuid"] for row in s.json()] == ["k1"]
+        assert [row["uuid"] for row in s.json()["hits"]] == ["k1"]
 
 
 async def test_soft_delete_then_404(tmp_path: Path) -> None:

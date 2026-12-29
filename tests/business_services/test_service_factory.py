@@ -58,8 +58,8 @@ def test_a_second_tenant_cannot_reach_the_record_by_search(tmp_path: Path) -> No
     so it is a separate path and the likeliest place for a leak to hide."""
     factory = _factory(tmp_path, "alvi", "interviewer")
     _write(factory.for_user("alvi"), "mine-3", "distinctive phrase pangolin")
-    assert factory.for_user("alvi").search("pangolin")
-    assert factory.for_user("interviewer").search("pangolin") == []
+    assert factory.for_user("alvi").search("pangolin")["hits"]
+    assert factory.for_user("interviewer").search("pangolin") == {"total": 0, "hits": []}
 
 
 def test_each_tenant_sees_only_its_own_agents(tmp_path: Path) -> None:

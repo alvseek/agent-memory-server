@@ -172,7 +172,8 @@ async def test_neither_listing_nor_search_hands_out_a_body(tmp_path: Path) -> No
     app = _app(db)
     async with await _http_client(app) as http:
         browse = (await http.get("/api/query", params={"agent_id": "meta"})).json()
-        hits = (await http.get("/api/search", params={"text": "five"})).json()
+        page = (await http.get("/api/search", params={"text": "five"})).json()
+    hits = page["hits"]
     assert browse and "content" not in browse[0] and "full_content" not in browse[0]
     episode_row = next(row for row in browse if row["uuid"] == EPISODE_UUID)
     assert episode_row["blocks_total"] == 5
@@ -181,9 +182,9 @@ async def test_neither_listing_nor_search_hands_out_a_body(tmp_path: Path) -> No
 
     async with Client(mcp_for(db)) as mcp:
         mcp_browse = (await mcp.call_tool("list_memories", {"agent_id": "meta"})).data
-        mcp_hits = (await mcp.call_tool("search_memories", {"text": "five"})).data
+        mcp_page = (await mcp.call_tool("search_memories", {"text": "five"})).data
     assert mcp_browse == browse
-    assert mcp_hits == hits
+    assert mcp_page == page
 
 
 async def test_awaken_carries_the_page_on_both_faces(tmp_path: Path) -> None:
