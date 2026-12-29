@@ -1,6 +1,6 @@
 # Procedure source editing & guarded memory saves — QA Checklist
 
-**Source**: Deployment plan [`2026-11-16-munnin-deploy-procedure-source-editing.md`](../../../plans/2026-11-16-munnin-deploy-procedure-source-editing.md); [original file inventory](../../../plans/evidence/2026-11-17-procedure-source-editing-files.json), plus approved F1/H1–H4 review fixes. Implementation/review evidence in that plan is not execution of this checklist.
+**Source**: Deployment plan [`2026-11-16-munnin-deploy-procedure-source-editing.md`](../../../plans/completed/2026-11-16-munnin-deploy-procedure-source-editing.md); [original file inventory](../../../plans/evidence/2026-11-17-procedure-source-editing-files.json), plus approved F1/H1–H4 review fixes. Implementation/review evidence in that plan is not execution of this checklist.
 **Purpose**: Disprove backend contamination, wrong-source publication, stale/unauthorized writes, lossy full-body reconstruction and accidental private-history copies.
 **Apps under test**: Munnin composer delivery and memory service through HTTP/MCP, SQLite and PostgreSQL. Framework/compiler and Helheim are cross-consumer dependencies, not additional benches. Hermod migration, production promotion, memory creation/deletion UI and arbitrary repository editing are deliberately out of scope.
 

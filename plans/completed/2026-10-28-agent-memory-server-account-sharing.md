@@ -47,7 +47,7 @@ Let a second person use a Munnin account with their own login. Access becomes a 
 - [core-memory/0-core-user-profile.md](control-files/core-memory/0-core-user-profile.md) — the three authored profile lines, and why a blank field is a deliberate answer
 - [docs/adr/2026-10-09-postgresql-store.md](docs/adr/2026-10-09-postgresql-store.md) — the store this schema grows on
 - [docs/README.md](docs/README.md) — the faces, and the tenancy statement this feature qualifies
-- [deploy/link-identity.py](../../deploy/link-identity.py) — in `munnin-deploy`, the operator link script this feature supersedes and leaves stale
+- [deploy/link-identity.py](../../../deploy/link-identity.py) — in `munnin-deploy`, the operator link script this feature supersedes and leaves stale
 
 ### **SUCCESS CRITERIA**
 - [ ] A token resolves to its own tenant by default, and to a granted tenant only after an explicit switch, through one resolver step shared by the MCP and HTTP faces
@@ -455,7 +455,7 @@ I have to use this document as my **ONLY** source of truth to execute and track 
 - **Scope**: schema (both backends), the sharing repository and service, the resolver and composition, the seven membership tools on both faces, `awaken`'s caller block, the profile seed, the served procedure, the pages, and the operator script
 - **QA instrument**: Set up (map + bench). `qa/qa-map.md` grades all four R/I/A/O phases as documented and the index resolves 4/4
 - **Integration coverage**: **Walked 2026-10-31.** Token mode over HTTP with two stand-in identities exercised the boundary this plan crosses (a second person's login reaching a shared tenant, a write landing there, and the refusal after revocation). **Deployed** to the box the same day (`munnin-web-b9f7a0e`): the migration applied to the live store at `0003`, and the operator script's Postgres branch linked and refused correctly on a scratch database. Still unrun: a **real issuer**, and the live **Helheim** run
-- **Checklist**: [qa/checklists/account-sharing.md](../qa/checklists/account-sharing.md) — 18 of 24 rows walked; 6 waiting on a double redeem (covered by a unit test), a live import, a token against the proxy, or Helheim
+- **Checklist**: [qa/checklists/account-sharing.md](../../qa/checklists/account-sharing.md) — 18 of 24 rows walked; 6 waiting on a double redeem (covered by a unit test), a live import, a token against the proxy, or Helheim
 - **Coverage split**: 52 automated (5 schema, 12 repository across both engines, 2 data movement, 16 service rules, 4 resolver, 4 MCP, 3 HTTP, 6 seed) / 24 manual across seven groups, of which 3 are UI-bound (Helheim's generated forms)
 - **Runtime verification**: **PARTIAL, 2026-10-31.** Local mode passed OBSERVE; token mode walked groups B, C, D and E over HTTP; the box was deployed and groups F1 and F3 walked there. Remaining: a real issuer, Helheim with a real login, and F2/F4. Note for whoever runs it: a deployed container is **healthy before it is migrated** (migrations run on the first store connection), so read `migration_history` rather than trusting `docker ps`
 

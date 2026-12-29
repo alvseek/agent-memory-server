@@ -52,7 +52,7 @@ A person's `(iss, sub)` still resolves to their own tenant, unchanged. `tenant_a
 
 ---
 
-**Full context**: [High Wizard plan (2026-10-28)](../../plans/2026-10-28-agent-memory-server-account-sharing.md)
+**Full context**: [High Wizard plan (2026-10-28)](../../plans/completed/2026-10-28-agent-memory-server-account-sharing.md)
 
 ---
 

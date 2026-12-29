@@ -1,6 +1,6 @@
 # Shared Knowledge Index — QA Checklist
 
-**Source**: [Implementation plan](../../../plans/2026-11-13-munnin-shared-knowledge-index.md)
+**Source**: [Implementation plan](../../../plans/completed/2026-11-13-munnin-shared-knowledge-index.md)
 **Purpose**: Verify that removing knowledge bodies from awakening does not lose access, defeat layer selection or expose a different agent's memory.
 **Apps under test**: Munnin MCP/HTTP and served instructions; universal-chat-agent consumer. Reasoning storage/loading and knowledge archival policy are deliberately unchanged.
 
