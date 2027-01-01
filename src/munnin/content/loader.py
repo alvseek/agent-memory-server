@@ -90,7 +90,6 @@ _PROMPT_ARGUMENTS: dict[str, tuple[str, str]] = {
     "create-agent": ("domain", "kebab domain for the new agent; asks if omitted"),
     "list-agents": ("keyword", "filter agents by domain or role"),
     "awaken-agent": ("domain", "the agent domain to awaken; asks if omitted"),
-    "anchor-memory": ("harness", "`claude` or `opencode`; asks if omitted"),
     "register-core-access": ("harness", "`claude` or `opencode`; asks if omitted"),
     "tenant-sharing": (
         "request",

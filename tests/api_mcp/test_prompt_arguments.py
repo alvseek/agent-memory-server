@@ -92,7 +92,6 @@ def test_existing_named_slots_keep_their_names() -> None:
         "create-agent": "domain",
         "list-agents": "keyword",
         "awaken-agent": "domain",
-        "anchor-memory": "harness",
         "register-core-access": "harness",
         "tenant-sharing": "request",
     }

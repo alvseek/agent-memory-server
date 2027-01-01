@@ -304,6 +304,11 @@ def _rule_heading(record: SharedRecord) -> str:
     return f"{record.title} ({_short_id(record.uuid)})"
 
 
+def _anchor_hash(content: str) -> str:
+    """The short hash that an installed always-on file is compared by."""
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
+
+
 def _permanent_layer_projection(shared: list[SharedRecord]) -> tuple[str, str, list[str]]:
     """The permanent layer's block, derived from records: ``(content, version, skipped)``.
 
@@ -454,6 +459,10 @@ class MemoryService:
         under ``shared.reasoning_index`` and ``reasoning_index`` instead, and the body keys
         are absent, so one key never carries two shapes. In profile mode there is no
         reasoning, so the choice changes nothing.
+
+        With the index comes ``shared.anchor_hash``, the hash of ``permanent_layer()``: an
+        agent compares it with the one in its installed always-on file and so knows whether
+        that copy is old. Only there, because other readers turn every field into a prompt.
         """
         domain = validate_domain(domain)
         if mode not in ("profile", "fresh", "full"):
@@ -497,6 +506,7 @@ class MemoryService:
                 _reasoning_index_row(r) for r in shared_rules
             ]
             payload["reasoning_index"] = [_reasoning_index_row(r) for r in agent_rules]
+            payload["shared"]["anchor_hash"] = _anchor_hash(_permanent_layer_projection(shared)[0])
         else:
             payload["shared"]["reasoning"] = [_whole(r) for r in shared_rules]
             payload["reasoning"] = [_whole(r) for r in agent_rules]
@@ -532,7 +542,7 @@ class MemoryService:
         content, version, skipped = _permanent_layer_projection(self._repo.query_shared())
         return {
             "version": version,
-            "hash": hashlib.sha256(content.encode("utf-8")).hexdigest()[:12],
+            "hash": _anchor_hash(content),
             "content": content,
             "skipped": skipped,
         }

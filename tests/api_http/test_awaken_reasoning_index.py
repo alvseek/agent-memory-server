@@ -174,7 +174,31 @@ def test_index_leaves_every_other_layer_as_the_default_has_it(db: Path) -> None:
         payload.pop("reasoning_index", None)
         payload["shared"].pop("reasoning", None)
         payload["shared"].pop("reasoning_index", None)
+        payload["shared"].pop("anchor_hash", None)
     assert index == default
+
+
+@pytest.mark.parametrize("mode", ["fresh", "full"])
+def test_index_carries_the_hash_of_the_always_on_block(db: Path, mode: str) -> None:
+    service = _service(db)
+    before = service.permanent_layer()["hash"]
+    assert service.awaken("meta", mode=mode, reasoning="index")["shared"]["anchor_hash"] == before
+
+    repo = AutoAgentRepository(db, user_id="alvi")
+    repo.insert_shared(
+        SharedRecord(
+            uuid="sr-new", user_id="", record_type=RecordType.reasoning, title="NEW",
+            full_content="**Final Conclusion**: A new rule.", created_date="2026-01-03",
+        )
+    )
+    after = service.awaken("meta", mode=mode, reasoning="index")["shared"]["anchor_hash"]
+    assert after == service.permanent_layer()["hash"] != before
+
+
+@pytest.mark.parametrize("mode", ["full", "fresh", "profile"])
+def test_readers_of_whole_rules_never_get_the_hash(db: Path, mode: str) -> None:
+    """Such a reader turns every field into its agent's prompt."""
+    assert "anchor_hash" not in _service(db).awaken("meta", mode=mode)["shared"]
 
 
 def test_index_changes_nothing_in_profile_mode(db: Path) -> None:

@@ -277,7 +277,8 @@ def build_mcp(
                 description="bodies (default) returns whole rules under shared.reasoning and "
                 "reasoning. index returns one {uuid, name, conclusion} row per rule under "
                 "shared.reasoning_index and reasoning_index instead; read a body with "
-                "get_memory(uuid). No effect in profile mode."
+                "get_memory(uuid). It also returns shared.anchor_hash, the current hash of "
+                "permanent_layer. No effect in profile mode."
             ),
         ] = "bodies",
     ) -> dict[str, Any]:
@@ -1136,6 +1137,6 @@ def _register_content(
 
     @mcp.tool(title="Read the permanent layer", annotations=_READ)
     def permanent_layer() -> dict[str, Any]:
-        """Read the selected tenant's always-on instructions, version, hash and skipped rules. To
-        install the instructions in a client, follow the anchor-memory procedure."""
+        """Read the selected tenant's always-on instructions, version, hash and skipped rules.
+        A coding overlay installs them in a client, together with its own rules."""
         return svc().permanent_layer()

@@ -2,7 +2,7 @@
 
 **Source**: `plans/2026-11-08-munnin-deploy-permanent-layer-projection.md` (agent-memory-server `5ca2394` plus `100ba7b`, agent-memory-system `d328b4c`)
 **Purpose**: confirm the always-on block is derived per tenant from the reasoning lane, that nothing is omitted silently, and that no deployment-wide reasoning reaches a client.
-**Apps under test**: `agent-memory-server` (the `permanent_layer` MCP tool, `MemoryService`, the content loader) and `agent-memory-system` (the core-memory starter file, the reasoning template, `add-reasoning`, `anchor-memory`). Deliberately **not** touched: the `awaken` payload, the HTTP API surface, the store schema, the RAS records.
+**Apps under test**: `agent-memory-server` (the `permanent_layer` MCP tool, `MemoryService`, the content loader) and `agent-memory-system` (the core-memory starter file, the reasoning template, `add-reasoning`). Deliberately **not** touched: the `awaken` payload, the HTTP API surface, the store schema, the RAS records.
 
 ## Terminology & state model (read first)
 
@@ -19,7 +19,7 @@
 ## Happy path — single end-to-end scenario (run this first)
 
 1. Wake as any agent on this tenant and call `permanent_layer`. Expect the RAS entries first, then one entry per reasoning record, `skipped: []`. → **Section A**
-2. Run `/anchor-memory`. Expect the local file's body hash to equal the served `hash`. → **Section D**
+2. Awaken with `reasoning="index"`. Expect `shared.anchor_hash` to equal the served `hash`. → **Section D**
 3. Edit one rule's capsule, then call the tool again. Expect the block text to change and `version` to move to today. → **Section B**
 4. Compile the markdown path and read the compiled file. Expect the worked example and none of your rules. → **Section E**
 
@@ -61,17 +61,17 @@
 
 ### D. Anchoring
 
-- [ ] `/anchor-memory` writes the file with the stamp line, one LF, then the body, and the body's SHA-256 prefix equals the served `hash`.
-- [ ] The pointer appears exactly once in the harness's instruction file after a second run.
-- [ ] The anchor report names anything in `skipped`, and says the block is complete when the list is empty.
-- [ ] A stale local file (edit one character) is detected by the hash comparison on the next anchor.
+The core serves no anchor procedure: the coding overlay installs the block, and its own checklist covers that.
+
+- [ ] An awakening with `reasoning="index"` carries `shared.anchor_hash`, equal to the served `hash`.
+- [ ] An awakening without it, as telegent reads it, carries no such field.
 
 ### E. The markdown path
 
 - [ ] `compile.sh` output contains the worked example and none of the tenant's rules.
 - [ ] The guidance comment is stripped from the compiled output and remains readable in the source file.
 - [ ] A reasoning insert declaring the old template stamp `2026-09-21-14-53` is refused; the new stamp `2026-11-08-00-30` is accepted.
-- [ ] `read_procedure("anchor-memory")` and `read_resource("reasoning-pattern-template")` serve the updated text.
+- [ ] `read_resource("reasoning-pattern-template")` serves the updated text.
 
 ### F. Client surface
 
